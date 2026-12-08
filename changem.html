@@ -27,20 +27,26 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 .header h1 { margin:0; font-size:18px; font-weight:900; }
 .btn-logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
 
-.container { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.container { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
 
 .commerce-card { background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; }
 .card-img-wrapper { width: 100%; height: 200px; background: #e2e8f0; position: relative; }
 .card-img-wrapper img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-content { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
-.owner-name { font-size: 16px; font-weight: 900; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px; }
+.owner-name { font-size: 16px; font-weight: 900; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .owner-badge { font-size: 10px; background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 20px; font-weight: 800; text-transform: uppercase; }
+.commune-principale { font-size: 11px; background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 20px; font-weight: 800; text-transform: uppercase; }
 
 .url-input-group { display: flex; gap: 8px; margin-top: auto; }
 .url-input { flex: 1; padding: 10px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
 .url-input:focus { border-color: var(--blue); }
 .btn-save { padding: 10px 14px; border: none; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; transition: 0.2s; }
 .btn-save:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.communes-group { display: flex; flex-wrap: wrap; gap: 10px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+.commune-checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; }
+.commune-checkbox input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--blue); }
+.commune-checkbox.disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-voir-catalogue { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; margin-top: 10px; }
 
@@ -128,6 +134,8 @@ const btnLogin = document.getElementById('btnLogin');
 const commercesContainer = document.getElementById('commercesContainer');
 const produitsContainer = document.getElementById('produitsContainer');
 
+const COMMUNES_DISPONIBLES = ["MUSUMALI", "LWINA", "MUSOSHI"];
+
 let commerceCourantId = null;
 let produitsActuels = [];
 
@@ -183,6 +191,23 @@ async function chargerTousLesCommerces() {
       const docId = docSnap.id;
       const imgUrl = data.img || 'https://via.placeholder.com/400x200?text=Pas+d+image';
       const nom = data.nom || data.nomCommerce || 'Commerçant inconnu';
+      const communePrincipale = data.commune || 'Non définie';
+      const communesSupp = data.communesSupplementaires || [];
+
+      let communesHtml = '';
+      COMMUNES_DISPONIBLES.forEach(commune => {
+        const isPrincipale = (commune === communePrincipale);
+        const isChecked = isPrincipale || communesSupp.includes(commune);
+        const disabledAttr = isPrincipale ? 'disabled' : '';
+        const labelClass = isPrincipale ? 'commune-checkbox disabled' : 'commune-checkbox';
+        
+        communesHtml += `
+          <label class="${labelClass}">
+            <input type="checkbox" id="comm-${docId}-${commune}" value="${commune}" ${isChecked ? 'checked' : ''} ${disabledAttr}>
+            ${commune} ${isPrincipale ? '(Principale)' : ''}
+          </label>
+        `;
+      });
       
       const card = document.createElement('div');
       card.className = 'commerce-card';
@@ -191,11 +216,26 @@ async function chargerTousLesCommerces() {
           <img src="${imgUrl}" alt="${nom}" id="img-${docId}">
         </div>
         <div class="card-content">
-          <h3 class="owner-name">${nom}<span class="owner-badge">ID: ${docId}</span></h3>
-          <div class="url-input-group">
-            <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
-            <button class="btn-save" onclick="changerImageCommerce('${docId}')">Mettre à jour</button>
+          <h3 class="owner-name">
+            ${nom}
+            <span class="commune-principale">${communePrincipale}</span>
+          </h3>
+          
+          <div class="edit-group">
+            <label>Nouvelle URL Image</label>
+            <div class="url-input-group">
+              <input type="url" class="url-input" id="input-${docId}" placeholder="Coller URL ici...">
+              <button class="btn-save" onclick="changerImageCommerce('${docId}')">OK</button>
+            </div>
           </div>
+
+          <div class="edit-group">
+            <label>Visibilité supplémentaire</label>
+            <div class="communes-group">
+              ${communesHtml}
+            </div>
+          </div>
+          
           <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Gérer les produits</button>
         </div>
       `;
@@ -218,8 +258,35 @@ window.changerImageCommerce = async function(docId) {
     await updateDoc(docRef, { img: newUrl });
     document.getElementById(`img-${docId}`).src = newUrl;
     input.value = '';
-    btn.textContent = "✅ OK";
-    setTimeout(() => { btn.textContent = "Mettre à jour"; }, 2000);
+    btn.textContent = "✅";
+    setTimeout(() => { btn.textContent = "OK"; }, 2000);
+  } catch (error) {
+    alert("Erreur : " + error.message);
+    btn.textContent = "Réessayer";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+window.sauvegarderCommunesCommerce = async function(docId, communePrincipale) {
+  const btn = event.target;
+  btn.textContent = "...";
+  btn.disabled = true;
+
+  const nouvellesCommunesSupp = [];
+  COMMUNES_DISPONIBLES.forEach(commune => {
+    if (commune === communePrincipale) return;
+    const checkbox = document.getElementById(`comm-${docId}-${commune}`);
+    if (checkbox && checkbox.checked) {
+      nouvellesCommunesSupp.push(commune);
+    }
+  });
+
+  try {
+    const docRef = doc(db, 'commerces', docId);
+    await updateDoc(docRef, { communesSupplementaires: nouvellesCommunesSupp });
+    btn.textContent = "✅ Enregistré";
+    setTimeout(() => { btn.textContent = "💾 Sauvegarder communes"; }, 2000);
   } catch (error) {
     alert("Erreur : " + error.message);
     btn.textContent = "Réessayer";
