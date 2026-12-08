@@ -13,20 +13,16 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 .login-card { background: var(--card); padding: 30px 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; text-align: center; }
 .login-card h2 { margin: 0 0 10px; font-size: 24px; font-weight: 900; color: var(--blue); }
 .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 25px; }
-
 .input-group { text-align: left; margin-bottom: 15px; }
 .input-group label { display: block; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
 .input-group input { width: 100%; padding: 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 16px; font-family: inherit; outline: none; transition: 0.2s; }
 .input-group input:focus { border-color: var(--blue); }
-
 .btn-primary { width: 100%; padding: 15px; border: none; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; transition: 0.2s; margin-top: 10px; }
 .btn-primary:active { transform: scale(0.98); }
 .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
-
 .error-msg { color: var(--red); font-size: 13px; font-weight: bold; margin-top: 10px; display: none; }
 
 .app-container { display: none; }
-
 .header { background:var(--blue); color:#fff; padding:16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 50; }
 .header h1 { margin:0; font-size:18px; font-weight:900; }
 .btn-logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
@@ -46,7 +42,30 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 .btn-save { padding: 10px 14px; border: none; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; transition: 0.2s; }
 .btn-save:disabled { background: #94a3b8; cursor: not-allowed; }
 
+.btn-voir-catalogue { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; margin-top: 10px; }
+
 .loader { text-align: center; padding: 40px; font-weight: bold; color: var(--muted); grid-column: 1 / -1; }
+
+#cataloguePage { display: none; }
+.rayon-wrapper { position: relative; max-width: 1000px; margin: 12px auto; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.rayon-img { display: block; width: 100%; height: auto; pointer-events: none; }
+.hotspot { position: absolute; cursor: pointer; border: 2px solid transparent; border-radius: 10px; transition: all .15s; }
+.hotspot:hover, .hotspot:active { border-color: var(--blue); background: rgba(37,99,235,.15); }
+
+.fiche-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900; backdrop-filter: blur(2px); }
+.fiche-overlay.active { display: block; }
+.fiche { display: none; position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: max(20px,env(safe-area-inset-bottom)); z-index: 950; box-shadow: 0 -5px 20px rgba(0,0,0,0.15); }
+.fiche.active { display: block; animation: slideUp .25s ease; }
+@keyframes slideUp { from{transform:translate(-50%,100%)} to{transform:translate(-50%,0)} }
+.fiche-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.fiche-head h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.fiche-close { width: 34px; height: 34px; border: none; border-radius: 50%; background: #f1f5f9; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.fiche-prix { font-size: 26px; font-weight: 900; color: var(--blue); margin-bottom: 16px; }
+.fiche-label { display: block; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+.fiche-input { width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 10px; font-size: 16px; font-family: inherit; resize: none; outline: none; }
+.fiche-input:focus { border-color: var(--blue); }
+.fiche-btn { width: 100%; margin-top: 14px; padding: 15px; border: none; border-radius: 12px; background: var(--green); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; font-family: inherit; }
+.fiche-btn:active { transform: scale(.97); }
 </style>
 </head>
 <body>
@@ -78,9 +97,34 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
   </div>
 </div>
 
+<div class="app-container" id="cataloguePage">
+  <div class="header">
+    <button class="btn-logout" onclick="retourAccueil()" style="background:transparent; padding:8px; font-size:16px;">← Retour</button>
+    <h1 id="titreCommerceCatalogue" style="font-size:16px;">Catalogue</h1>
+    <div style="width:60px;"></div>
+  </div>
+  
+  <div class="rayon-wrapper" id="rayonWrapper">
+    <img id="rayonImgCatalogue" class="rayon-img" alt="Rayon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMWY1ZjkiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSIyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzY0NzQ4YiI+Q2hhcmdlbWVudCBkZSBsJ2ltYWdlLi4uPC90ZXh0Pjwvc3ZnPg==">
+    <div id="hotspotsContainer"></div>
+  </div>
+</div>
+
+<div id="ficheOverlay" class="fiche-overlay" onclick="fermerFiche()"></div>
+<div id="ficheProduit" class="fiche">
+  <div class="fiche-head">
+    <h3 id="ficheNom">Produit</h3>
+    <button class="fiche-close" onclick="fermerFiche()">✕</button>
+  </div>
+  <div class="fiche-prix" id="fichePrix">0,00 $</div>
+  <label class="fiche-label">Votre commande / précisions</label>
+  <textarea id="ficheSaisie" class="fiche-input" rows="3" placeholder="Ex: 2 bidons, livraison..."></textarea>
+  <button class="fiche-btn" onclick="validerCommande()">✓ Envoyer la demande</button>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, updateDoc, addDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -99,9 +143,13 @@ const auth = getAuth(app);
 
 const loginPage = document.getElementById('loginPage');
 const appPage = document.getElementById('appPage');
+const cataloguePage = document.getElementById('cataloguePage');
 const loginError = document.getElementById('loginError');
 const btnLogin = document.getElementById('btnLogin');
 const commercesContainer = document.getElementById('commercesContainer');
+
+let commerceCourantId = null;
+let produitSelectionne = null;
 
 function afficherErreur(msg) {
   loginError.textContent = msg;
@@ -111,20 +159,13 @@ function afficherErreur(msg) {
 window.seConnecter = async function() {
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
-
-  if(!email || !password) {
-    afficherErreur("Veuillez remplir tous les champs.");
-    return;
-  }
-
+  if(!email || !password) { afficherErreur("Veuillez remplir tous les champs."); return; }
   btnLogin.disabled = true;
   btnLogin.textContent = "Connexion en cours...";
   loginError.style.display = 'none';
-
   try {
     await signInWithEmailAndPassword(auth, email, password);
   } catch (error) {
-    console.error(error);
     btnLogin.disabled = false;
     btnLogin.textContent = "Se connecter";
     if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
@@ -138,11 +179,13 @@ window.seConnecter = async function() {
 };
 
 window.seDeconnecter = async function() {
-  try {
-    await signOut(auth);
-  } catch (error) {
-    console.error(error);
-  }
+  try { await signOut(auth); } catch (error) { console.error(error); }
+};
+
+window.retourAccueil = function() {
+  cataloguePage.style.display = 'none';
+  appPage.style.display = 'block';
+  commerceCourantId = null;
 };
 
 async function chargerTousLesCommerces() {
@@ -171,12 +214,12 @@ async function chargerTousLesCommerces() {
             <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
             <button class="btn-save" onclick="changerImage('${docId}')">Mettre à jour</button>
           </div>
+          <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Voir le catalogue (${(data.produits || []).length} produits)</button>
         </div>
       `;
       commercesContainer.appendChild(card);
     });
   } catch (error) {
-    console.error("Erreur:", error);
     commercesContainer.innerHTML = '<div class="loader">Erreur de connexion à la base de données.</div>';
   }
 }
@@ -184,10 +227,7 @@ async function chargerTousLesCommerces() {
 window.changerImage = async function(docId) {
   const input = document.getElementById(`input-${docId}`);
   const newUrl = input.value.trim();
-  if (!newUrl) {
-    alert("Veuillez coller une URL valide.");
-    return;
-  }
+  if (!newUrl) { alert("Veuillez coller une URL valide."); return; }
   const btn = input.nextElementSibling;
   btn.textContent = "...";
   btn.disabled = true;
@@ -199,10 +239,96 @@ window.changerImage = async function(docId) {
     btn.textContent = "✅ OK";
     setTimeout(() => { btn.textContent = "Mettre à jour"; }, 2000);
   } catch (error) {
-    console.error("Erreur de mise à jour:", error);
     alert("Erreur lors de la mise à jour : " + error.message);
     btn.textContent = "Réessayer";
   } finally {
+    btn.disabled = false;
+  }
+};
+
+window.ouvrirCatalogue = async function(docId) {
+  commerceCourantId = docId;
+  appPage.style.display = 'none';
+  cataloguePage.style.display = 'block';
+  
+  const imgEl = document.getElementById('rayonImgCatalogue');
+  const hotspotsContainer = document.getElementById('hotspotsContainer');
+  const titre = document.getElementById('titreCommerceCatalogue');
+  
+  imgEl.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMWY1ZjkiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSIyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzY0NzQ4YiI+Q2hhcmdlbWVudCBkZSBsJ2ltYWdlLi4uPC90ZXh0Pjwvc3ZnPg==';
+  hotspotsContainer.innerHTML = '';
+  titre.textContent = "Chargement...";
+
+  try {
+    const docRef = doc(db, 'commerces', docId);
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      titre.textContent = data.nom || "Catalogue";
+      imgEl.src = data.imageRayonUrl || 'https://via.placeholder.com/1000x800?text=Pas+d+image';
+      
+      (data.produits || []).forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'hotspot';
+        div.style.top    = (p.top || 0)    + '%';
+        div.style.left   = (p.left || 0)   + '%';
+        div.style.width  = (p.width || 10) + '%';
+        div.style.height = (p.height || 10)+ '%';
+        div.onclick = () => ouvrirFiche(p);
+        hotspotsContainer.appendChild(div);
+      });
+    } else {
+      titre.textContent = "Erreur";
+      alert("Ce commerce n'existe plus.");
+      retourAccueil();
+    }
+  } catch (error) {
+    console.error(error);
+    alert("Erreur de chargement du catalogue.");
+    retourAccueil();
+  }
+};
+
+window.ouvrirFiche = function(p) {
+  produitSelectionne = p;
+  document.getElementById('ficheNom').textContent  = p.nom;
+  document.getElementById('fichePrix').textContent = (p.prix || 0).toFixed(2) + ' $';
+  document.getElementById('ficheSaisie').value     = '';
+  document.getElementById('ficheOverlay').classList.add('active');
+  document.getElementById('ficheProduit').classList.add('active');
+  setTimeout(() => document.getElementById('ficheSaisie').focus(), 250);
+};
+
+window.fermerFiche = function() {
+  document.getElementById('ficheOverlay').classList.remove('active');
+  document.getElementById('ficheProduit').classList.remove('active');
+};
+
+window.validerCommande = async function() {
+  if (!produitSelectionne || !commerceCourantId) return;
+  const note = document.getElementById('ficheSaisie').value.trim();
+  if (!note) { alert('Veuillez préciser votre commande.'); return; }
+
+  const btn = document.querySelector('.fiche-btn');
+  btn.textContent = "Envoi en cours...";
+  btn.disabled = true;
+
+  try {
+    await addDoc(collection(db, 'demandes_bons'), {
+      commercantId: commerceCourantId,
+      produit: produitSelectionne.nom,
+      prix: produitSelectionne.prix,
+      note: note,
+      statut: 'nouvelle',
+      createdAt: serverTimestamp()
+    });
+    alert('Demande envoyée avec succès ✅');
+    fermerFiche();
+  } catch(e) {
+    alert('Erreur lors de l\'envoi.');
+  } finally {
+    btn.textContent = "✓ Envoyer la demande";
     btn.disabled = false;
   }
 };
@@ -211,12 +337,14 @@ onAuthStateChanged(auth, (user) => {
   if (user) {
     loginPage.style.display = 'none';
     appPage.style.display = 'block';
+    cataloguePage.style.display = 'none';
     btnLogin.disabled = false;
     btnLogin.textContent = "Se connecter";
     chargerTousLesCommerces();
   } else {
     loginPage.style.display = 'flex';
     appPage.style.display = 'none';
+    cataloguePage.style.display = 'none';
     document.getElementById('loginPassword').value = '';
   }
 });
