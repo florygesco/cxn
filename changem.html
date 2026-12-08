@@ -47,10 +47,14 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 .loader { text-align: center; padding: 40px; font-weight: bold; color: var(--muted); grid-column: 1 / -1; }
 
 #cataloguePage { display: none; }
-.rayon-wrapper { position: relative; max-width: 1000px; margin: 12px auto; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-.rayon-img { display: block; width: 100%; height: auto; pointer-events: none; }
-.hotspot { position: absolute; cursor: pointer; border: 2px solid transparent; border-radius: 10px; transition: all .15s; }
-.hotspot:hover, .hotspot:active { border-color: var(--blue); background: rgba(37,99,235,.15); }
+
+.produits-grid { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+.produit-card { background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; }
+.produit-img-wrapper { width: 100%; aspect-ratio: 1/1; background: #e2e8f0; }
+.produit-img-wrapper img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.produit-info { padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.produit-nom { font-size: 14px; font-weight: 800; color: var(--text); margin: 0; }
+.produit-prix { font-size: 16px; font-weight: 900; color: var(--blue); margin: 0; }
 
 .fiche-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900; backdrop-filter: blur(2px); }
 .fiche-overlay.active { display: block; }
@@ -104,10 +108,7 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
     <div style="width:60px;"></div>
   </div>
   
-  <div class="rayon-wrapper" id="rayonWrapper">
-    <img id="rayonImgCatalogue" class="rayon-img" alt="Rayon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMWY1ZjkiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSIyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzY0NzQ4YiI+Q2hhcmdlbWVudCBkZSBsJ2ltYWdlLi4uPC90ZXh0Pjwvc3ZnPg==">
-    <div id="hotspotsContainer"></div>
-  </div>
+  <div class="produits-grid" id="produitsContainer"></div>
 </div>
 
 <div id="ficheOverlay" class="fiche-overlay" onclick="fermerFiche()"></div>
@@ -147,6 +148,7 @@ const cataloguePage = document.getElementById('cataloguePage');
 const loginError = document.getElementById('loginError');
 const btnLogin = document.getElementById('btnLogin');
 const commercesContainer = document.getElementById('commercesContainer');
+const produitsContainer = document.getElementById('produitsContainer');
 
 let commerceCourantId = null;
 let produitSelectionne = null;
@@ -186,6 +188,7 @@ window.retourAccueil = function() {
   cataloguePage.style.display = 'none';
   appPage.style.display = 'block';
   commerceCourantId = null;
+  produitsContainer.innerHTML = '';
 };
 
 async function chargerTousLesCommerces() {
@@ -200,8 +203,10 @@ async function chargerTousLesCommerces() {
     querySnapshot.forEach((docSnap) => {
       const data = docSnap.data();
       const docId = docSnap.id;
-      const imgUrl = data.imageRayonUrl || 'https://via.placeholder.com/400x200?text=Pas+d+image';
-      const nom = data.nom || 'Commerçant inconnu';
+      
+      const imgUrl = data.img || 'https://via.placeholder.com/400x200?text=Pas+d+image';
+      const nom = data.nom || data.nomCommerce || 'Commerçant inconnu';
+      
       const card = document.createElement('div');
       card.className = 'commerce-card';
       card.innerHTML = `
@@ -214,13 +219,13 @@ async function chargerTousLesCommerces() {
             <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
             <button class="btn-save" onclick="changerImage('${docId}')">Mettre à jour</button>
           </div>
-          <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Voir le catalogue (${(data.produits || []).length} produits)</button>
+          <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Voir le catalogue</button>
         </div>
       `;
       commercesContainer.appendChild(card);
     });
   } catch (error) {
-    commercesContainer.innerHTML = '<div class="loader">Erreur de connexion à la base de données.</div>';
+    commercesContainer.innerHTML = '<div class="loader">Erreur de connexion.</div>';
   }
 }
 
@@ -233,13 +238,13 @@ window.changerImage = async function(docId) {
   btn.disabled = true;
   try {
     const docRef = doc(db, 'commerces', docId);
-    await updateDoc(docRef, { imageRayonUrl: newUrl });
+    await updateDoc(docRef, { img: newUrl });
     document.getElementById(`img-${docId}`).src = newUrl;
     input.value = '';
     btn.textContent = "✅ OK";
     setTimeout(() => { btn.textContent = "Mettre à jour"; }, 2000);
   } catch (error) {
-    alert("Erreur lors de la mise à jour : " + error.message);
+    alert("Erreur : " + error.message);
     btn.textContent = "Réessayer";
   } finally {
     btn.disabled = false;
@@ -251,12 +256,8 @@ window.ouvrirCatalogue = async function(docId) {
   appPage.style.display = 'none';
   cataloguePage.style.display = 'block';
   
-  const imgEl = document.getElementById('rayonImgCatalogue');
-  const hotspotsContainer = document.getElementById('hotspotsContainer');
   const titre = document.getElementById('titreCommerceCatalogue');
-  
-  imgEl.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNmMWY1ZjkiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSIyMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzY0NzQ4YiI+Q2hhcmdlbWVudCBkZSBsJ2ltYWdlLi4uPC90ZXh0Pjwvc3ZnPg==';
-  hotspotsContainer.innerHTML = '';
+  produitsContainer.innerHTML = '<div class="loader" style="grid-column: 1 / -1;">Chargement des produits...</div>';
   titre.textContent = "Chargement...";
 
   try {
@@ -265,18 +266,33 @@ window.ouvrirCatalogue = async function(docId) {
     
     if (docSnap.exists()) {
       const data = docSnap.data();
-      titre.textContent = data.nom || "Catalogue";
-      imgEl.src = data.imageRayonUrl || 'https://via.placeholder.com/1000x800?text=Pas+d+image';
+      titre.textContent = data.nom || data.nomCommerce || "Catalogue";
       
-      (data.produits || []).forEach(p => {
-        const div = document.createElement('div');
-        div.className = 'hotspot';
-        div.style.top    = (p.top || 0)    + '%';
-        div.style.left   = (p.left || 0)   + '%';
-        div.style.width  = (p.width || 10) + '%';
-        div.style.height = (p.height || 10)+ '%';
-        div.onclick = () => ouvrirFiche(p);
-        hotspotsContainer.appendChild(div);
+      const produits = data.produits || [];
+      produitsContainer.innerHTML = '';
+
+      if (produits.length === 0) {
+        produitsContainer.innerHTML = '<div class="loader" style="grid-column: 1 / -1;">Aucun produit dans ce commerce.</div>';
+        return;
+      }
+
+      produits.forEach(p => {
+        const imgProduit = p.img || 'https://via.placeholder.com/300?text=Pas+d+image';
+        const prixAffiche = p.prixLabel || ((p.prix || 0) + ' $');
+        
+        const card = document.createElement('div');
+        card.className = 'produit-card';
+        card.innerHTML = `
+          <div class="produit-img-wrapper">
+            <img src="${imgProduit}" alt="${p.nom}">
+          </div>
+          <div class="produit-info">
+            <h4 class="produit-nom">${p.nom}</h4>
+            <p class="produit-prix">${prixAffiche}</p>
+            <button class="btn-primary" style="padding:8px; font-size:12px; margin-top:4px;" onclick='ouvrirFiche(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Commander</button>
+          </div>
+        `;
+        produitsContainer.appendChild(card);
       });
     } else {
       titre.textContent = "Erreur";
@@ -285,7 +301,7 @@ window.ouvrirCatalogue = async function(docId) {
     }
   } catch (error) {
     console.error(error);
-    alert("Erreur de chargement du catalogue.");
+    alert("Erreur de chargement.");
     retourAccueil();
   }
 };
@@ -293,7 +309,7 @@ window.ouvrirCatalogue = async function(docId) {
 window.ouvrirFiche = function(p) {
   produitSelectionne = p;
   document.getElementById('ficheNom').textContent  = p.nom;
-  document.getElementById('fichePrix').textContent = (p.prix || 0).toFixed(2) + ' $';
+  document.getElementById('fichePrix').textContent = p.prixLabel || ((p.prix || 0) + ' $');
   document.getElementById('ficheSaisie').value     = '';
   document.getElementById('ficheOverlay').classList.add('active');
   document.getElementById('ficheProduit').classList.add('active');
@@ -319,6 +335,7 @@ window.validerCommande = async function() {
       commercantId: commerceCourantId,
       produit: produitSelectionne.nom,
       prix: produitSelectionne.prix,
+      prixLabel: produitSelectionne.prixLabel,
       note: note,
       statut: 'nouvelle',
       createdAt: serverTimestamp()
