@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NeTubeX - Connexion & Commerces</title>
+<title>NeTubeX - Gestion des Commerces</title>
 <style>
 :root { --blue:#2563eb; --green:#10b981; --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --red:#ef4444; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -48,7 +48,6 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 
 #cataloguePage { display: none; }
 
-/* GRILLE PRODUITS & EDITION */
 .produits-grid { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
 .produit-card { background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; }
 .produit-img-wrapper { width: 100%; height: 180px; background: #e2e8f0; }
@@ -62,25 +61,6 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 
 .btn-save-produit { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; margin-top: 5px; transition: 0.2s; }
 .btn-save-produit:disabled { background: #94a3b8; cursor: not-allowed; }
-
-.btn-commander { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--green); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; transition: 0.2s; }
-.btn-commander:active { transform: scale(.97); }
-
-/* FICHE COMMANDE */
-.fiche-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900; backdrop-filter: blur(2px); }
-.fiche-overlay.active { display: block; }
-.fiche { display: none; position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: max(20px,env(safe-area-inset-bottom)); z-index: 950; box-shadow: 0 -5px 20px rgba(0,0,0,0.15); }
-.fiche.active { display: block; animation: slideUp .25s ease; }
-@keyframes slideUp { from{transform:translate(-50%,100%)} to{transform:translate(-50%,0)} }
-.fiche-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.fiche-head h3 { margin: 0; font-size: 18px; font-weight: 900; }
-.fiche-close { width: 34px; height: 34px; border: none; border-radius: 50%; background: #f1f5f9; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.fiche-prix { font-size: 26px; font-weight: 900; color: var(--blue); margin-bottom: 16px; }
-.fiche-label { display: block; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
-.fiche-input { width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 10px; font-size: 16px; font-family: inherit; resize: none; outline: none; }
-.fiche-input:focus { border-color: var(--blue); }
-.fiche-btn { width: 100%; margin-top: 14px; padding: 15px; border: none; border-radius: 12px; background: var(--green); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; font-family: inherit; }
-.fiche-btn:active { transform: scale(.97); }
 </style>
 </head>
 <body>
@@ -115,27 +95,15 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 <div class="app-container" id="cataloguePage">
   <div class="header">
     <button class="btn-logout" onclick="retourAccueil()" style="background:transparent; padding:8px; font-size:16px;">← Retour</button>
-    <h1 id="titreCommerceCatalogue" style="font-size:16px;">Catalogue</h1>
+    <h1 id="titreCommerceCatalogue" style="font-size:16px;">Gestion des produits</h1>
     <div style="width:60px;"></div>
   </div>
   <div class="produits-grid" id="produitsContainer"></div>
 </div>
 
-<div id="ficheOverlay" class="fiche-overlay" onclick="fermerFiche()"></div>
-<div id="ficheProduit" class="fiche">
-  <div class="fiche-head">
-    <h3 id="ficheNom">Produit</h3>
-    <button class="fiche-close" onclick="fermerFiche()">✕</button>
-  </div>
-  <div class="fiche-prix" id="fichePrix">0,00 $</div>
-  <label class="fiche-label">Votre commande / précisions</label>
-  <textarea id="ficheSaisie" class="fiche-input" rows="3" placeholder="Ex: 2 bidons, livraison..."></textarea>
-  <button class="fiche-btn" onclick="validerCommande()">✓ Envoyer la demande</button>
-</div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, updateDoc, addDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -162,7 +130,6 @@ const produitsContainer = document.getElementById('produitsContainer');
 
 let commerceCourantId = null;
 let produitsActuels = [];
-let produitSelectionne = null;
 
 function afficherErreur(msg) {
   loginError.textContent = msg;
@@ -229,7 +196,7 @@ async function chargerTousLesCommerces() {
             <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
             <button class="btn-save" onclick="changerImageCommerce('${docId}')">Mettre à jour</button>
           </div>
-          <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Voir le catalogue</button>
+          <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Gérer les produits</button>
         </div>
       `;
       commercesContainer.appendChild(card);
@@ -276,7 +243,7 @@ window.ouvrirCatalogue = async function(docId) {
     
     if (docSnap.exists()) {
       const data = docSnap.data();
-      titre.textContent = data.nom || data.nomCommerce || "Catalogue";
+      titre.textContent = data.nom || data.nomCommerce || "Gestion des produits";
       produitsActuels = data.produits || [];
       afficherProduits();
     } else {
@@ -322,9 +289,7 @@ function afficherProduits() {
           <label>Nouvelle URL Image</label>
           <input type="url" class="edit-input" id="url-${index}" placeholder="https://...">
         </div>
-        
         <button class="btn-save-produit" onclick="sauvegarderProduit(${index})">💾 Sauvegarder</button>
-        <button class="btn-commander" onclick='ouvrirFiche(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Commander</button>
       </div>
     `;
     produitsContainer.appendChild(card);
@@ -361,6 +326,7 @@ window.sauvegarderProduit = async function(index) {
     
     if (nouvelleUrl) {
       document.getElementById(`img-prod-${index}`).src = nouvelleUrl;
+      document.getElementById(`url-${index}`).value = '';
     }
     
     btn.textContent = "✅ Enregistré";
@@ -369,50 +335,6 @@ window.sauvegarderProduit = async function(index) {
     alert("Erreur de sauvegarde : " + error.message);
     btn.textContent = "Réessayer";
   } finally {
-    btn.disabled = false;
-  }
-};
-
-window.ouvrirFiche = function(p) {
-  produitSelectionne = p;
-  document.getElementById('ficheNom').textContent  = p.nom;
-  document.getElementById('fichePrix').textContent = p.prixLabel || ((p.prix || 0) + ' $');
-  document.getElementById('ficheSaisie').value     = '';
-  document.getElementById('ficheOverlay').classList.add('active');
-  document.getElementById('ficheProduit').classList.add('active');
-  setTimeout(() => document.getElementById('ficheSaisie').focus(), 250);
-};
-
-window.fermerFiche = function() {
-  document.getElementById('ficheOverlay').classList.remove('active');
-  document.getElementById('ficheProduit').classList.remove('active');
-};
-
-window.validerCommande = async function() {
-  if (!produitSelectionne || !commerceCourantId) return;
-  const note = document.getElementById('ficheSaisie').value.trim();
-  if (!note) { alert('Veuillez préciser votre commande.'); return; }
-
-  const btn = document.querySelector('.fiche-btn');
-  btn.textContent = "Envoi en cours...";
-  btn.disabled = true;
-
-  try {
-    await addDoc(collection(db, 'demandes_bons'), {
-      commercantId: commerceCourantId,
-      produit: produitSelectionne.nom,
-      prix: produitSelectionne.prix,
-      prixLabel: produitSelectionne.prixLabel,
-      note: note,
-      statut: 'nouvelle',
-      createdAt: serverTimestamp()
-    });
-    alert('Demande envoyée avec succès ✅');
-    fermerFiche();
-  } catch(e) {
-    alert('Erreur lors de l\'envoi.');
-  } finally {
-    btn.textContent = "✓ Envoyer la demande";
     btn.disabled = false;
   }
 };
