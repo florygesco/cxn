@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeTubeX - Connexion & Commerces</title>
+<style>
+:root { --blue:#2563eb; --green:#10b981; --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --red:#ef4444; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+
+.login-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+.login-card { background: var(--card); padding: 30px 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; text-align: center; }
+.login-card h2 { margin: 0 0 10px; font-size: 24px; font-weight: 900; color: var(--blue); }
+.login-card p { color: var(--muted); font-size: 14px; margin-bottom: 25px; }
+
+.input-group { text-align: left; margin-bottom: 15px; }
+.input-group label { display: block; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+.input-group input { width: 100%; padding: 14px; border: 2px solid var(--border); border-radius: 10px; font-size: 16px; font-family: inherit; outline: none; transition: 0.2s; }
+.input-group input:focus { border-color: var(--blue); }
+
+.btn-primary { width: 100%; padding: 15px; border: none; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.error-msg { color: var(--red); font-size: 13px; font-weight: bold; margin-top: 10px; display: none; }
+
+.app-container { display: none; }
+
+.header { background:var(--blue); color:#fff; padding:16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 50; }
+.header h1 { margin:0; font-size:18px; font-weight:900; }
+.btn-logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
+
+.container { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+
+.commerce-card { background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; }
+.card-img-wrapper { width: 100%; height: 200px; background: #e2e8f0; position: relative; }
+.card-img-wrapper img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-content { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.owner-name { font-size: 16px; font-weight: 900; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px; }
+.owner-badge { font-size: 10px; background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 20px; font-weight: 800; text-transform: uppercase; }
+
+.url-input-group { display: flex; gap: 8px; margin-top: auto; }
+.url-input { flex: 1; padding: 10px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; font-family: inherit; }
+.url-input:focus { border-color: var(--blue); }
+.btn-save { padding: 10px 14px; border: none; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; transition: 0.2s; }
+.btn-save:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.loader { text-align: center; padding: 40px; font-weight: bold; color: var(--muted); grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<div class="login-container" id="loginPage">
+  <div class="login-card">
+    <h2>NeTubeX</h2>
+    <p>Connectez-vous pour gérer vos commerces</p>
+    <div class="input-group">
+      <label>Adresse Email</label>
+      <input type="email" id="loginEmail" placeholder="exemple@gmail.com" autocomplete="email">
+    </div>
+    <div class="input-group">
+      <label>Mot de passe</label>
+      <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-primary" id="btnLogin" onclick="seConnecter()">Se connecter</button>
+    <div class="error-msg" id="loginError"></div>
+  </div>
+</div>
+
+<div class="app-container" id="appPage">
+  <div class="header">
+    <h1>Tous les Commerces</h1>
+    <button class="btn-logout" onclick="seDeconnecter()">Déconnexion</button>
+  </div>
+  <div class="container" id="commercesContainer">
+    <div class="loader">Chargement des commerces...</div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB_GdmPBnWl3w6g99j1cGO7vxDdxmKr4QA",
+  authDomain: "netubexmoney.firebaseapp.com",
+  databaseURL: "https://netubexmoney-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "netubexmoney",
+  storageBucket: "netubexmoney.firebasestorage.app",
+  messagingSenderId: "856592608176",
+  appId: "1:856592608176:web:69f9df9cfd4f8c28630475"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const loginPage = document.getElementById('loginPage');
+const appPage = document.getElementById('appPage');
+const loginError = document.getElementById('loginError');
+const btnLogin = document.getElementById('btnLogin');
+const commercesContainer = document.getElementById('commercesContainer');
+
+function afficherErreur(msg) {
+  loginError.textContent = msg;
+  loginError.style.display = 'block';
+}
+
+window.seConnecter = async function() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  if(!email || !password) {
+    afficherErreur("Veuillez remplir tous les champs.");
+    return;
+  }
+
+  btnLogin.disabled = true;
+  btnLogin.textContent = "Connexion en cours...";
+  loginError.style.display = 'none';
+
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    console.error(error);
+    btnLogin.disabled = false;
+    btnLogin.textContent = "Se connecter";
+    if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+      afficherErreur("Email ou mot de passe incorrect.");
+    } else if (error.code === 'auth/invalid-email') {
+      afficherErreur("Format d'email invalide.");
+    } else {
+      afficherErreur("Erreur : " + error.message);
+    }
+  }
+};
+
+window.seDeconnecter = async function() {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+async function chargerTousLesCommerces() {
+  commercesContainer.innerHTML = '<div class="loader">Chargement des commerces...</div>';
+  try {
+    const querySnapshot = await getDocs(collection(db, 'commerces'));
+    if (querySnapshot.empty) {
+      commercesContainer.innerHTML = '<div class="loader">Aucun commerce trouvé.</div>';
+      return;
+    }
+    commercesContainer.innerHTML = '';
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const docId = docSnap.id;
+      const imgUrl = data.imageRayonUrl || 'https://via.placeholder.com/400x200?text=Pas+d+image';
+      const nom = data.nom || 'Commerçant inconnu';
+      const card = document.createElement('div');
+      card.className = 'commerce-card';
+      card.innerHTML = `
+        <div class="card-img-wrapper">
+          <img src="${imgUrl}" alt="${nom}" id="img-${docId}">
+        </div>
+        <div class="card-content">
+          <h3 class="owner-name">${nom}<span class="owner-badge">ID: ${docId}</span></h3>
+          <div class="url-input-group">
+            <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
+            <button class="btn-save" onclick="changerImage('${docId}')">Mettre à jour</button>
+          </div>
+        </div>
+      `;
+      commercesContainer.appendChild(card);
+    });
+  } catch (error) {
+    console.error("Erreur:", error);
+    commercesContainer.innerHTML = '<div class="loader">Erreur de connexion à la base de données.</div>';
+  }
+}
+
+window.changerImage = async function(docId) {
+  const input = document.getElementById(`input-${docId}`);
+  const newUrl = input.value.trim();
+  if (!newUrl) {
+    alert("Veuillez coller une URL valide.");
+    return;
+  }
+  const btn = input.nextElementSibling;
+  btn.textContent = "...";
+  btn.disabled = true;
+  try {
+    const docRef = doc(db, 'commerces', docId);
+    await updateDoc(docRef, { imageRayonUrl: newUrl });
+    document.getElementById(`img-${docId}`).src = newUrl;
+    input.value = '';
+    btn.textContent = "✅ OK";
+    setTimeout(() => { btn.textContent = "Mettre à jour"; }, 2000);
+  } catch (error) {
+    console.error("Erreur de mise à jour:", error);
+    alert("Erreur lors de la mise à jour : " + error.message);
+    btn.textContent = "Réessayer";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    loginPage.style.display = 'none';
+    appPage.style.display = 'block';
+    btnLogin.disabled = false;
+    btnLogin.textContent = "Se connecter";
+    chargerTousLesCommerces();
+  } else {
+    loginPage.style.display = 'flex';
+    appPage.style.display = 'none';
+    document.getElementById('loginPassword').value = '';
+  }
+});
+</script>
+
+</body>
+</html>
