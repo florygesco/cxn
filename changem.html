@@ -46,9 +46,14 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 .communes-group { display: flex; flex-wrap: wrap; gap: 10px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
 .commune-checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; }
 .commune-checkbox input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--blue); }
-.commune-checkbox.disabled { opacity: 0.5; cursor: not-allowed; }
+.commune-checkbox.disabled { opacity: 0.6; cursor: not-allowed; }
 
-.btn-voir-catalogue { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--green); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; margin-top: 10px; }
+/* Nouveau bouton pour sauvegarder les communes */
+.btn-save-communes { width: 100%; padding: 10px; border: none; border-radius: 8px; background: var(--green); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; margin-top: 8px; transition: 0.2s; }
+.btn-save-communes:active { transform: scale(0.98); }
+.btn-save-communes:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.btn-voir-catalogue { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; margin-top: 10px; }
 
 .loader { text-align: center; padding: 40px; font-weight: bold; color: var(--muted); grid-column: 1 / -1; }
 
@@ -230,10 +235,11 @@ async function chargerTousLesCommerces() {
           </div>
 
           <div class="edit-group">
-            <label>Visibilité supplémentaire</label>
+            <label>Visibilité supplémentaire (Communes)</label>
             <div class="communes-group">
               ${communesHtml}
             </div>
+            <button class="btn-save-communes" onclick="sauvegarderCommunesCommerce('${docId}', '${communePrincipale}')">💾 Sauvegarder les communes</button>
           </div>
           
           <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Gérer les produits</button>
@@ -270,7 +276,7 @@ window.changerImageCommerce = async function(docId) {
 
 window.sauvegarderCommunesCommerce = async function(docId, communePrincipale) {
   const btn = event.target;
-  btn.textContent = "...";
+  btn.textContent = "Enregistrement...";
   btn.disabled = true;
 
   const nouvellesCommunesSupp = [];
@@ -285,8 +291,12 @@ window.sauvegarderCommunesCommerce = async function(docId, communePrincipale) {
   try {
     const docRef = doc(db, 'commerces', docId);
     await updateDoc(docRef, { communesSupplementaires: nouvellesCommunesSupp });
-    btn.textContent = "✅ Enregistré";
-    setTimeout(() => { btn.textContent = "💾 Sauvegarder communes"; }, 2000);
+    btn.textContent = "✅ Communes enregistrées";
+    btn.style.background = "#10b981";
+    setTimeout(() => { 
+      btn.textContent = "💾 Sauvegarder les communes"; 
+      btn.style.background = "#10b981"; 
+    }, 2000);
   } catch (error) {
     alert("Erreur : " + error.message);
     btn.textContent = "Réessayer";
