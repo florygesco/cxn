@@ -48,14 +48,25 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
 
 #cataloguePage { display: none; }
 
-.produits-grid { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+/* GRILLE PRODUITS & EDITION */
+.produits-grid { max-width: 1200px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
 .produit-card { background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--border); display: flex; flex-direction: column; }
-.produit-img-wrapper { width: 100%; aspect-ratio: 1/1; background: #e2e8f0; }
+.produit-img-wrapper { width: 100%; height: 180px; background: #e2e8f0; }
 .produit-img-wrapper img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.produit-info { padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
-.produit-nom { font-size: 14px; font-weight: 800; color: var(--text); margin: 0; }
-.produit-prix { font-size: 16px; font-weight: 900; color: var(--blue); margin: 0; }
+.produit-info { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 
+.edit-group { display: flex; flex-direction: column; gap: 4px; }
+.edit-group label { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.edit-input { width: 100%; padding: 10px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; outline: none; }
+.edit-input:focus { border-color: var(--blue); }
+
+.btn-save-produit { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; margin-top: 5px; transition: 0.2s; }
+.btn-save-produit:disabled { background: #94a3b8; cursor: not-allowed; }
+
+.btn-commander { width: 100%; padding: 12px; border: none; border-radius: 8px; background: var(--green); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; transition: 0.2s; }
+.btn-commander:active { transform: scale(.97); }
+
+/* FICHE COMMANDE */
 .fiche-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.6); z-index: 900; backdrop-filter: blur(2px); }
 .fiche-overlay.active { display: block; }
 .fiche { display: none; position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: max(20px,env(safe-area-inset-bottom)); z-index: 950; box-shadow: 0 -5px 20px rgba(0,0,0,0.15); }
@@ -107,7 +118,6 @@ body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:v
     <h1 id="titreCommerceCatalogue" style="font-size:16px;">Catalogue</h1>
     <div style="width:60px;"></div>
   </div>
-  
   <div class="produits-grid" id="produitsContainer"></div>
 </div>
 
@@ -151,6 +161,7 @@ const commercesContainer = document.getElementById('commercesContainer');
 const produitsContainer = document.getElementById('produitsContainer');
 
 let commerceCourantId = null;
+let produitsActuels = [];
 let produitSelectionne = null;
 
 function afficherErreur(msg) {
@@ -203,7 +214,6 @@ async function chargerTousLesCommerces() {
     querySnapshot.forEach((docSnap) => {
       const data = docSnap.data();
       const docId = docSnap.id;
-      
       const imgUrl = data.img || 'https://via.placeholder.com/400x200?text=Pas+d+image';
       const nom = data.nom || data.nomCommerce || 'Commerçant inconnu';
       
@@ -217,7 +227,7 @@ async function chargerTousLesCommerces() {
           <h3 class="owner-name">${nom}<span class="owner-badge">ID: ${docId}</span></h3>
           <div class="url-input-group">
             <input type="url" class="url-input" id="input-${docId}" placeholder="Coller nouvelle URL ici...">
-            <button class="btn-save" onclick="changerImage('${docId}')">Mettre à jour</button>
+            <button class="btn-save" onclick="changerImageCommerce('${docId}')">Mettre à jour</button>
           </div>
           <button class="btn-voir-catalogue" onclick="ouvrirCatalogue('${docId}')">Voir le catalogue</button>
         </div>
@@ -229,7 +239,7 @@ async function chargerTousLesCommerces() {
   }
 }
 
-window.changerImage = async function(docId) {
+window.changerImageCommerce = async function(docId) {
   const input = document.getElementById(`input-${docId}`);
   const newUrl = input.value.trim();
   if (!newUrl) { alert("Veuillez coller une URL valide."); return; }
@@ -267,33 +277,8 @@ window.ouvrirCatalogue = async function(docId) {
     if (docSnap.exists()) {
       const data = docSnap.data();
       titre.textContent = data.nom || data.nomCommerce || "Catalogue";
-      
-      const produits = data.produits || [];
-      produitsContainer.innerHTML = '';
-
-      if (produits.length === 0) {
-        produitsContainer.innerHTML = '<div class="loader" style="grid-column: 1 / -1;">Aucun produit dans ce commerce.</div>';
-        return;
-      }
-
-      produits.forEach(p => {
-        const imgProduit = p.img || 'https://via.placeholder.com/300?text=Pas+d+image';
-        const prixAffiche = p.prixLabel || ((p.prix || 0) + ' $');
-        
-        const card = document.createElement('div');
-        card.className = 'produit-card';
-        card.innerHTML = `
-          <div class="produit-img-wrapper">
-            <img src="${imgProduit}" alt="${p.nom}">
-          </div>
-          <div class="produit-info">
-            <h4 class="produit-nom">${p.nom}</h4>
-            <p class="produit-prix">${prixAffiche}</p>
-            <button class="btn-primary" style="padding:8px; font-size:12px; margin-top:4px;" onclick='ouvrirFiche(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Commander</button>
-          </div>
-        `;
-        produitsContainer.appendChild(card);
-      });
+      produitsActuels = data.produits || [];
+      afficherProduits();
     } else {
       titre.textContent = "Erreur";
       alert("Ce commerce n'existe plus.");
@@ -303,6 +288,88 @@ window.ouvrirCatalogue = async function(docId) {
     console.error(error);
     alert("Erreur de chargement.");
     retourAccueil();
+  }
+};
+
+function afficherProduits() {
+  produitsContainer.innerHTML = '';
+  
+  if (produitsActuels.length === 0) {
+    produitsContainer.innerHTML = '<div class="loader" style="grid-column: 1 / -1;">Aucun produit dans ce commerce.</div>';
+    return;
+  }
+
+  produitsActuels.forEach((p, index) => {
+    const imgProduit = p.img || 'https://via.placeholder.com/300?text=Pas+d+image';
+    const prixAffiche = p.prixLabel || ((p.prix || 0) + ' $');
+    
+    const card = document.createElement('div');
+    card.className = 'produit-card';
+    card.innerHTML = `
+      <div class="produit-img-wrapper">
+        <img src="${imgProduit}" alt="${p.nom}" id="img-prod-${index}">
+      </div>
+      <div class="produit-info">
+        <div class="edit-group">
+          <label>Nom</label>
+          <input type="text" class="edit-input" id="nom-${index}" value="${p.nom || ''}">
+        </div>
+        <div class="edit-group">
+          <label>Prix (ex: 2 500 FC)</label>
+          <input type="text" class="edit-input" id="prix-${index}" value="${prixAffiche}">
+        </div>
+        <div class="edit-group">
+          <label>Nouvelle URL Image</label>
+          <input type="url" class="edit-input" id="url-${index}" placeholder="https://...">
+        </div>
+        
+        <button class="btn-save-produit" onclick="sauvegarderProduit(${index})">💾 Sauvegarder</button>
+        <button class="btn-commander" onclick='ouvrirFiche(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Commander</button>
+      </div>
+    `;
+    produitsContainer.appendChild(card);
+  });
+}
+
+window.sauvegarderProduit = async function(index) {
+  const nouveauNom = document.getElementById(`nom-${index}`).value.trim();
+  const nouveauPrixLabel = document.getElementById(`prix-${index}`).value.trim();
+  const nouvelleUrl = document.getElementById(`url-${index}`).value.trim();
+  
+  if (!nouveauNom || !nouveauPrixLabel) {
+    alert("Le nom et le prix sont obligatoires.");
+    return;
+  }
+
+  const btn = event.target;
+  btn.textContent = "...";
+  btn.disabled = true;
+
+  const produit = produitsActuels[index];
+  
+  produit.nom = nouveauNom;
+  produit.prixLabel = nouveauPrixLabel;
+  produit.prix = parseInt(nouveauPrixLabel.replace(/\D/g, '')) || 0;
+  
+  if (nouvelleUrl) {
+    produit.img = nouvelleUrl;
+  }
+
+  try {
+    const docRef = doc(db, 'commerces', commerceCourantId);
+    await updateDoc(docRef, { produits: produitsActuels });
+    
+    if (nouvelleUrl) {
+      document.getElementById(`img-prod-${index}`).src = nouvelleUrl;
+    }
+    
+    btn.textContent = "✅ Enregistré";
+    setTimeout(() => { btn.textContent = "💾 Sauvegarder"; }, 2000);
+  } catch (error) {
+    alert("Erreur de sauvegarde : " + error.message);
+    btn.textContent = "Réessayer";
+  } finally {
+    btn.disabled = false;
   }
 };
 
