@@ -97,8 +97,11 @@ pointer-events:auto;
 .yt-info .texte{font-size:15px;line-height:1.5;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);max-height:28vh;overflow-y:auto;padding-right:4px;word-wrap:break-word;overflow-wrap:anywhere}
 .yt-info .texte::-webkit-scrollbar{display:none}
 
+/* BOUTON PLAY (TAP TO UNMUTE) */
+.yt-tap-overlay{position:absolute;inset:0;z-index:15;cursor:pointer;background:transparent}
+
 /* ACTIONS */
-.actions{position:absolute;right:12px;bottom:100px;display:flex;flex-direction:column;gap:18px;align-items:center;z-index:15}
+.actions{position:absolute;right:12px;bottom:100px;display:flex;flex-direction:column;gap:18px;align-items:center;z-index:20}
 .act{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;user-select:none;position:relative;touch-action:manipulation}
 .act .ib{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform .15s ease,background .15s;border:1px solid rgba(255,255,255,.15);position:relative}
 .act:active .ib{transform:scale(.82)}
@@ -219,10 +222,10 @@ const cfg={apiKey:"AIzaSyDX430AIfzzgfq3o8tXHwQfIptgWOZ-K8c",authDomain:"gesco-67
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
 const view=$("#view"),tabbar=$("#tabbar"),fab=$("#fab");
-let USER=null,CURTAB="profil",UNSUBS=[];
+let USER=null,CURTAB="accueil",UNSUBS=[];
 let FEED=[],FEED_LOADED=false,LAST_DOC=null,LOADING_MORE=false;
 let LIKES=new Set(),BRAVOS=new Set();
-let SOUND_ENABLED=false; // Contrôle global du son
+let SOUND_ENABLED=false; // Le son s'active au premier tap sur la vidéo
 
 const DEMO_VIDEOS=[
 {id:"demo_yt1",tag:"🎓 Vie scolaire",texte:"Découvrez l'ambiance de notre établissement en vidéo !",youtubeId:"dQw4w9WgXcQ",auteurNom:"CS LE TREMPLIN",dateStr:"Aujourd'hui",likes:42,bravos:18},
@@ -351,14 +354,12 @@ profil:`<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-
 
 function buildTabs(){
 tabbar.innerHTML=`
-<div class="tab" data-t="accueil"><div class="icon-wrap">${ICONS.accueil}</div><div class="lbl">Accueil</div></div>
+<div class="tab on" data-t="accueil"><div class="icon-wrap">${ICONS.accueil}</div><div class="lbl">Accueil</div></div>
 <div class="tab" data-t="ecole"><div class="icon-wrap">${ICONS.ecole}</div><div class="lbl">Proclamation</div></div>
-<div class="tab on" data-t="profil"><div class="icon-wrap">${ICONS.profil}</div><div class="lbl">Profil</div></div>`;
+<div class="tab" data-t="profil"><div class="icon-wrap">${ICONS.profil}</div><div class="lbl">Profil</div></div>`;
 tabbar.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
 if(t.dataset.t===CURTAB)return;
 CURTAB=t.dataset.t;
-// C'est LE clic qui débloque le son
-if(CURTAB==="accueil") SOUND_ENABLED = true; 
 renderTab();
 });
 tabbar.classList.remove("hidden");
@@ -379,8 +380,6 @@ if(CURTAB==="profil")renderProfil();
 }
 
 function renderAccueil(){
-SOUND_ENABLED = true; // Sécurité supplémentaire
-
 view.innerHTML=`<div class="feed-container" id="feedContainer">
 <div class="feed-header"><div class="brand">CS LE <span>TREMPLIN</span></div></div>
 <div class="feed-scroller" id="feedScroller">
@@ -441,7 +440,7 @@ const H=container.clientHeight;
 inner.innerHTML=items.map((p,i)=>{
 const isYT=p.youtubeId&&p.youtubeId.trim()!=="";
 if(isYT){
-// On active le son sur la vidéo 1 uniquement si on vient de cliquer sur Accueil
+// Si SOUND_ENABLED est false, on lance en muet (autoplay autorisé). Sinon avec son.
 const src=ytUrl(p.youtubeId, !SOUND_ENABLED, true);
 return `<div class="post" data-id="${p.id}" data-idx="${i}" data-ytid="${p.youtubeId}" style="height:${H}px">
 <div class="post-youtube">
@@ -449,6 +448,7 @@ return `<div class="post" data-id="${p.id}" data-idx="${i}" data-ytid="${p.youtu
 <iframe data-ytid="${esc(p.youtubeId)}" src="${src}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
 </div>
 <div class="yt-shade"></div>
+<div class="yt-tap-overlay" data-tap></div>
 <div class="yt-info">
 ${p.tag?`<div class="tag">${esc(p.tag)}</div>`:""}
 <div class="auteur">
@@ -498,6 +498,26 @@ ${p.tag?`<div class="annonce-tag">${esc(p.tag)}</div>`:""}
 </div>`;
 }).join("");
 
+// === TAP SUR LA VIDÉO POUR ACTIVER LE SON ===
+inner.querySelectorAll(".yt-tap-overlay").forEach(overlay => {
+  overlay.onclick = (e) => {
+    e.stopPropagation();
+    if (SOUND_ENABLED) return; // Si déjà activé, on ne fait rien
+    
+    SOUND_ENABLED = true; // On débloque le son pour tout le feed
+    
+    // On recharge toutes les vidéos avec le son
+    inner.querySelectorAll(".post[data-ytid]").forEach(post => {
+      const ytId = post.dataset.ytid;
+      const iframe = post.querySelector("iframe[data-ytid]");
+      if (iframe && ytId) {
+        iframe.src = ytUrl(ytId, false, true);
+        iframe.dataset.paused = "false";
+      }
+    });
+  };
+});
+
 // Actions like/bravo
 inner.querySelectorAll(".act").forEach(a=>{
 a.onclick=async(e)=>{
@@ -534,17 +554,10 @@ await updateDoc(ref,{[field]:increment(inc)});
 };
 });
 
-// === PAUSE / LECTURE DES VIDÉOS HORS ÉCRAN (Corrigé) ===
+// === PAUSE / LECTURE AUTOMATIQUE SELON LE SCROLL ===
 if (window.feedObserver) window.feedObserver.disconnect();
-
 window.feedObserver = new IntersectionObserver((entries) => {
   entries.forEach(entry => {
-    // On NE TOUCHE PAS à la première vidéo si on vient d'arriver
-    if (entry.target.dataset.idx === "0" && !entry.target.dataset.wasScrolled) {
-       entry.target.dataset.wasScrolled = "true";
-       return; 
-    }
-
     const post = entry.target;
     const iframe = post.querySelector("iframe[data-ytid]");
     const ytId = iframe ? iframe.dataset.ytid : null;
@@ -552,13 +565,13 @@ window.feedObserver = new IntersectionObserver((entries) => {
     if (!iframe || !ytId) return;
 
     if (entry.intersectionRatio > 0.6) {
-      // Visible : on lance
+      // Visible
       if (iframe.dataset.paused !== "false") {
         iframe.dataset.paused = "false";
         iframe.src = ytUrl(ytId, !SOUND_ENABLED, true);
       }
     } else {
-      // Caché : on met en pause
+      // Caché
       if (iframe.dataset.paused !== "true") {
         iframe.dataset.paused = "true";
         iframe.src = ytUrl(ytId, !SOUND_ENABLED, false);
@@ -567,7 +580,6 @@ window.feedObserver = new IntersectionObserver((entries) => {
   });
 }, { threshold: [0, 0.6, 1] });
 
-// On attache l'observateur à chaque vidéo
 inner.querySelectorAll(".post[data-ytid]").forEach(post => {
   window.feedObserver.observe(post);
 });
@@ -815,7 +827,7 @@ USER=snap.exists()?{uid:u.uid,...snap.data()}:{uid:u.uid,nom:u.email,email:u.ema
 if(USER.active===false){await signOut(auth);toast("Compte désactivé");return;}
 }catch{USER={uid:u.uid,nom:u.email,email:u.email,role:"eleve"};}
 buildTabs();
-CURTAB="profil"; // On force le démarrage sur Profil
+CURTAB="accueil"; // Démarrage sur le feed (Accueil)
 renderTab();
 }else{
 USER=null;showAuth("login");
