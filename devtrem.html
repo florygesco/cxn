@@ -78,7 +78,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import{getFirestore,doc,setDoc,getDoc,collection,addDoc,getDocs,query,where,orderBy,limit,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import{getFirestore,doc,setDoc,getDoc,collection,getDocs,query,where,orderBy,limit,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyDX430AIfzzgfq3o8tXHwQfIptgWOZ-K8c",authDomain:"gesco-67c43.firebaseapp.com",projectId:"gesco-67c43",storageBucket:"gesco-67c43.firebasestorage.app",messagingSenderId:"333004443566",appId:"1:333004443566:web:76082c319083db10e9023f",measurementId:"G-92L76S4V7H"};
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
@@ -232,15 +232,13 @@ ${profs.length?profs.map(p=>`<div class="card"><div style="font-weight:700;font-
 </div>`;
 $("#backEcole").onclick=()=>renderTab();
 view.querySelectorAll(".stars").forEach(s=>{
-const id=s.dataset.id;
+const profId=s.dataset.id;
 s.querySelectorAll(".star").forEach(st=>st.onclick=async()=>{
 const n=parseInt(st.dataset.n);
 s.querySelectorAll(".star").forEach(x=>x.classList.toggle("off",parseInt(x.dataset.n)>n));
+const evalId=`${USER.uid}_${profId}_${periode.id}`;
 try{
-const ex=query(collection(db,"evaluations"),where("eleveId","==",USER.uid),where("profId","==",id),where("periodeId","==",periode.id));
-const es=await getDocs(ex);
-if(!es.empty){toast("Vous avez déjà noté ce professeur cette période");return;}
-await addDoc(collection(db,"evaluations"),{eleveId:USER.uid,profId:id,periodeId:periode.id,note:n,createdAt:serverTimestamp()});
+await setDoc(doc(db,"evaluations",evalId),{eleveId:USER.uid,profId,periodeId:periode.id,note:n,createdAt:serverTimestamp()});
 toast("✅ Note "+n+"★ enregistrée");
 }catch(e){toast(e.message);}
 });
