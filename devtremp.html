@@ -73,7 +73,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 .feed-header .brand span{color:#f5b301}
 
 /* POST YOUTUBE PLEIN ÉCRAN */
-.post-youtube{position:relative;width:100%;height:100%;overflow:hidden;background:#000;cursor:pointer}
+.post-youtube{position:relative;width:100%;height:100%;overflow:hidden;background:#000}
 .yt-bg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#000}
 .yt-bg iframe{
 position:absolute;
@@ -219,18 +219,19 @@ const cfg={apiKey:"AIzaSyDX430AIfzzgfq3o8tXHwQfIptgWOZ-K8c",authDomain:"gesco-67
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
 const view=$("#view"),tabbar=$("#tabbar"),fab=$("#fab");
-let USER=null,CURTAB="accueil",UNSUBS=[];
+let USER=null,CURTAB="profil",UNSUBS=[];
 let FEED=[],FEED_LOADED=false,LAST_DOC=null,LOADING_MORE=false;
 let LIKES=new Set(),BRAVOS=new Set();
+let SOUND_ENABLED=false; // Contrôle global du son
+
 const DEMO_VIDEOS=[
 {id:"demo_yt1",tag:"🎓 Vie scolaire",texte:"Découvrez l'ambiance de notre établissement en vidéo !",youtubeId:"dQw4w9WgXcQ",auteurNom:"CS LE TREMPLIN",dateStr:"Aujourd'hui",likes:42,bravos:18},
 {id:"demo_yt2",tag:"🏆 Réussite",texte:"Félicitations à nos élèves pour leurs excellents résultats !",youtubeId:"jNQXAC9IVRw",auteurNom:"CS LE TREMPLIN",dateStr:"Hier",likes:87,bravos:34},
-{id:"demo_yt3",tag:"🎭 Activité",texte:"La pièce de théâtre de fin d'année en préparation. Du talent pur !",youtubeId:"9bZkp7q19f0",auteurNom:"CS LE TREMPLIN",dateStr:"Il y a 2 jours",likes:63,bravos:22},
-{id:"demo_yt4",tag:"📚 Cours",texte:"Méthodologie de révision expliquée en 5 minutes.",youtubeId:"kJQP7kiw5Fk",auteurNom:"CS LE TREMPLIN",dateStr:"Il y a 3 jours",likes:91,bravos:41},
-{id:"demo_yt5",tag:"🎉 Événement",texte:"Retour en images sur la journée portes ouvertes !",youtubeId:"OPf0YbXqDm0",auteurNom:"CS LE TREMPLIN",dateStr:"Il y a 4 jours",likes:120,bravos:56}
+{id:"demo_yt3",tag:"🎭 Activité",texte:"La pièce de théâtre de fin d'année en préparation. Du talent pur !",youtubeId:"9bZkp7q19f0",auteurNom:"CS LE TREMPLIN",dateStr:"Il y a 2 jours",likes:63,bravos:22}
 ];
 const OPTIONS=["COMMERCIALE ET GESTION","HUMANITÉ PÉDAGOGIQUE","SCIENCE","ÉLECTRICITÉ","MÉCANIQUE GÉNÉRALE","COUPE ET COUTURE"];
 const ROLES_LABEL={eleve:"Élève",professeur:"Professeur",direction:"Direction",parent:"Parent"};
+
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2800);}
 function esc(s){return(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function fmtDate(ts){try{return ts?.toDate?ts.toDate().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}):""}catch{return""}}
@@ -239,6 +240,7 @@ function slug(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f
 function genEmail(nom,role){const base=slug(nom)||"utilisateur";const salt=Date.now().toString(36).slice(-5);const prefix={eleve:"e",professeur:"p",direction:"d",parent:"pa"}[role]||"u";return`${prefix}.${base}.${salt}@tremplin.edu`;}
 function initials(nom){return(nom||"CS").split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();}
 function tsMillis(p){if(typeof p.createdAtLocal==="number")return p.createdAtLocal;if(p.createdAt?.toMillis)return p.createdAt.toMillis();if(p.createdAt instanceof Date)return p.createdAt.getTime();return 0;}
+
 function extractYouTubeId(url){
 if(!url)return null;
 const s=url.trim();
@@ -251,9 +253,12 @@ m=s.match(/youtube\.com\/(?:embed|shorts|v)\/([a-zA-Z0-9_-]{11})/);
 if(m)return m[1];
 return null;
 }
+
+// L'URL YouTube dépend maintenant du statut global du son
 function ytUrl(id,muted,autoplay=true){
 return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&mute=${muted?1:0}&loop=1&playlist=${id}&controls=1&showinfo=0&iv_load_policy=3&fs=0&cc_load_policy=0`;
 }
+
 function openDropdown(title,options,current,onSelect){
 const overlay=$("#ddOverlay"),sheet=$("#ddSheet"),list=$("#ddSheetList");
 $("#ddSheetTitle").textContent=title;
@@ -263,6 +268,7 @@ const close=()=>{overlay.classList.remove("open");sheet.classList.remove("open")
 overlay.onclick=close;$("#ddClose").onclick=close;
 list.querySelectorAll(".dd-sheet-item").forEach(it=>{it.onclick=()=>{close();onSelect(it.dataset.v);};});
 }
+
 function showAuth(mode="login"){
 clearUnsubs();tabbar.classList.add("hidden");fab.classList.add("hidden");
 if(mode==="register"){
@@ -337,16 +343,18 @@ await signInWithEmailAndPassword(auth,match.email,pass);
 };
 }
 }
+
 const ICONS={
 accueil:`<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/></svg>`,
 ecole:`<svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/></svg>`,
 profil:`<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>`
 };
+
 function buildTabs(){
 tabbar.innerHTML=`
-<div class="tab on" data-t="accueil"><div class="icon-wrap">${ICONS.accueil}</div><div class="lbl">Accueil</div></div>
+<div class="tab" data-t="accueil"><div class="icon-wrap">${ICONS.accueil}</div><div class="lbl">Accueil</div></div>
 <div class="tab" data-t="ecole"><div class="icon-wrap">${ICONS.ecole}</div><div class="lbl">Proclamation</div></div>
-<div class="tab" data-t="profil"><div class="icon-wrap">${ICONS.profil}</div><div class="lbl">Profil</div></div>`;
+<div class="tab on" data-t="profil"><div class="icon-wrap">${ICONS.profil}</div><div class="lbl">Profil</div></div>`;
 tabbar.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
 if(t.dataset.t===CURTAB)return;
 CURTAB=t.dataset.t;
@@ -355,10 +363,12 @@ renderTab();
 tabbar.classList.remove("hidden");
 updateFab();
 }
+
 function updateFab(){
 const canPublish=(USER?.role==="direction"||USER?.role==="professeur");
 if(canPublish&&CURTAB==="accueil")fab.classList.remove("hidden");else fab.classList.add("hidden");
 }
+
 function renderTab(){
 tabbar.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.t===CURTAB));
 clearUnsubs();updateFab();
@@ -366,7 +376,11 @@ if(CURTAB==="accueil")renderAccueil();
 if(CURTAB==="ecole")renderEcole();
 if(CURTAB==="profil")renderProfil();
 }
+
 function renderAccueil(){
+// L'UTILISATEUR A CLIQUÉ SUR "ACCUEIL" => ON ACTIVATION LE SON GLOBALEMENT
+SOUND_ENABLED=true;
+
 view.innerHTML=`<div class="feed-container" id="feedContainer">
 <div class="feed-header"><div class="brand">CS LE <span>TREMPLIN</span></div></div>
 <div class="feed-scroller" id="feedScroller">
@@ -384,6 +398,7 @@ if(scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-800){loadMore
 },150);
 },{passive:true});
 }
+
 async function loadMoreFeed(){
 if(LOADING_MORE)return;
 LOADING_MORE=true;
@@ -411,6 +426,7 @@ inner.innerHTML=`<div class="empty-feed">
 }
 LOADING_MORE=false;
 }
+
 function renderFeed(){
 const inner=$("#feedInner");
 const container=$("#feedContainer");
@@ -421,10 +437,12 @@ inner.innerHTML=`<div class="empty-feed"><div style="font-size:44px">📭</div><
 return;
 }
 const H=container.clientHeight;
+
 inner.innerHTML=items.map((p,i)=>{
 const isYT=p.youtubeId&&p.youtubeId.trim()!=="";
 if(isYT){
-const src=ytUrl(p.youtubeId,true,true);
+// SOUND_ENABLED = true (car on vient de cliquer sur Accueil) => mute = false
+const src=ytUrl(p.youtubeId, !SOUND_ENABLED, true);
 return `<div class="post" data-id="${p.id}" data-idx="${i}" data-ytid="${p.youtubeId}" style="height:${H}px">
 <div class="post-youtube">
 <div class="yt-bg">
@@ -480,25 +498,7 @@ ${p.tag?`<div class="annonce-tag">${esc(p.tag)}</div>`:""}
 </div>`;
 }).join("");
 
-// === Tap sur vidéo = active le son UNE FOIS (recharge avec mute=0) ===
-inner.querySelectorAll(".post-youtube").forEach(postEl=>{
-postEl.addEventListener("click",(e)=>{
-// Si le clic est directement sur l'iframe (contrôles YouTube natifs), on laisse passer
-if(e.target.tagName==="IFRAME")return;
-if(e.target.closest(".actions"))return;
-const post=postEl.closest(".post");
-const ytId=post?.dataset.ytid;
-if(!ytId)return;
-const iframe=postEl.querySelector("iframe[data-ytid]");
-if(!iframe)return;
-// Si déjà avec son, ne rien faire
-if(iframe.dataset.muted==="false")return;
-// Active le son définitivement
-iframe.dataset.muted="false";
-iframe.src=ytUrl(ytId,false,true);
-});
-});
-
+// Actions like/bravo
 inner.querySelectorAll(".act").forEach(a=>{
 a.onclick=async(e)=>{
 e.stopPropagation();
@@ -533,7 +533,40 @@ await updateDoc(ref,{[field]:increment(inc)});
 }
 };
 });
+
+// === PAUSE / LECTURE DES VIDÉOS HORS ÉCRAN ===
+if (window.feedObserver) window.feedObserver.disconnect(); // Nettoie l'ancien
+
+window.feedObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    const post = entry.target;
+    const iframe = post.querySelector("iframe[data-ytid]");
+    const ytId = iframe ? iframe.dataset.ytid : null;
+    
+    if (!iframe || !ytId) return;
+
+    if (entry.intersectionRatio > 0.6) {
+      // La vidéo est visible : on s'assure qu'elle joue avec la bonne option de son
+      if (iframe.dataset.paused !== "false") {
+        iframe.dataset.paused = "false";
+        iframe.src = ytUrl(ytId, !SOUND_ENABLED, true);
+      }
+    } else {
+      // La vidéo est hors écran : on la met en pause pour couper le son
+      if (iframe.dataset.paused !== "true") {
+        iframe.dataset.paused = "true";
+        iframe.src = ytUrl(ytId, !SOUND_ENABLED, false);
+      }
+    }
+  });
+}, { threshold: [0, 0.6, 1] });
+
+// On attache l'observateur à chaque vidéo
+inner.querySelectorAll(".post[data-ytid]").forEach(post => {
+  window.feedObserver.observe(post);
+});
 }
+
 fab.onclick=()=>{
 $("#publishOverlay").classList.add("open");
 $("#publishModal").classList.add("open");
@@ -591,6 +624,9 @@ toast("Publication impossible. Vérifie ton rôle.");
 }
 $("#pubSubmit").disabled=false;$("#pubSubmit").textContent="Publier";
 };
+
+// ... (Le reste de ton code pour renderEcole, renderRating, renderProfil, renderManageProfs reste identique) ...
+
 async function renderEcole(){
 view.innerHTML=`<div class="page">
 <div class="page-head"><div class="title">📊 Proclamations</div></div>
@@ -766,6 +802,7 @@ renderManageProfs();
 });
 }catch(e){toast(e.message);}
 }
+
 onAuthStateChanged(auth,async u=>{
 if(u){
 try{
@@ -773,7 +810,9 @@ const snap=await getDoc(doc(db,"users",u.uid));
 USER=snap.exists()?{uid:u.uid,...snap.data()}:{uid:u.uid,nom:u.email,email:u.email,role:"eleve"};
 if(USER.active===false){await signOut(auth);toast("Compte désactivé");return;}
 }catch{USER={uid:u.uid,nom:u.email,email:u.email,role:"eleve"};}
-buildTabs();CURTAB="accueil";renderTab();
+buildTabs();
+CURTAB="profil"; // On force le démarrage sur Profil
+renderTab();
 }else{
 USER=null;showAuth("login");
 }
