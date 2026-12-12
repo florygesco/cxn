@@ -254,7 +254,6 @@ if(m)return m[1];
 return null;
 }
 
-// L'URL YouTube dépend maintenant du statut global du son
 function ytUrl(id,muted,autoplay=true){
 return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&mute=${muted?1:0}&loop=1&playlist=${id}&controls=1&showinfo=0&iv_load_policy=3&fs=0&cc_load_policy=0`;
 }
@@ -358,6 +357,8 @@ tabbar.innerHTML=`
 tabbar.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
 if(t.dataset.t===CURTAB)return;
 CURTAB=t.dataset.t;
+// C'est LE clic qui débloque le son
+if(CURTAB==="accueil") SOUND_ENABLED = true; 
 renderTab();
 });
 tabbar.classList.remove("hidden");
@@ -378,8 +379,7 @@ if(CURTAB==="profil")renderProfil();
 }
 
 function renderAccueil(){
-// L'UTILISATEUR A CLIQUÉ SUR "ACCUEIL" => ON ACTIVATION LE SON GLOBALEMENT
-SOUND_ENABLED=true;
+SOUND_ENABLED = true; // Sécurité supplémentaire
 
 view.innerHTML=`<div class="feed-container" id="feedContainer">
 <div class="feed-header"><div class="brand">CS LE <span>TREMPLIN</span></div></div>
@@ -441,7 +441,7 @@ const H=container.clientHeight;
 inner.innerHTML=items.map((p,i)=>{
 const isYT=p.youtubeId&&p.youtubeId.trim()!=="";
 if(isYT){
-// SOUND_ENABLED = true (car on vient de cliquer sur Accueil) => mute = false
+// On active le son sur la vidéo 1 uniquement si on vient de cliquer sur Accueil
 const src=ytUrl(p.youtubeId, !SOUND_ENABLED, true);
 return `<div class="post" data-id="${p.id}" data-idx="${i}" data-ytid="${p.youtubeId}" style="height:${H}px">
 <div class="post-youtube">
@@ -534,11 +534,17 @@ await updateDoc(ref,{[field]:increment(inc)});
 };
 });
 
-// === PAUSE / LECTURE DES VIDÉOS HORS ÉCRAN ===
-if (window.feedObserver) window.feedObserver.disconnect(); // Nettoie l'ancien
+// === PAUSE / LECTURE DES VIDÉOS HORS ÉCRAN (Corrigé) ===
+if (window.feedObserver) window.feedObserver.disconnect();
 
 window.feedObserver = new IntersectionObserver((entries) => {
   entries.forEach(entry => {
+    // On NE TOUCHE PAS à la première vidéo si on vient d'arriver
+    if (entry.target.dataset.idx === "0" && !entry.target.dataset.wasScrolled) {
+       entry.target.dataset.wasScrolled = "true";
+       return; 
+    }
+
     const post = entry.target;
     const iframe = post.querySelector("iframe[data-ytid]");
     const ytId = iframe ? iframe.dataset.ytid : null;
@@ -546,13 +552,13 @@ window.feedObserver = new IntersectionObserver((entries) => {
     if (!iframe || !ytId) return;
 
     if (entry.intersectionRatio > 0.6) {
-      // La vidéo est visible : on s'assure qu'elle joue avec la bonne option de son
+      // Visible : on lance
       if (iframe.dataset.paused !== "false") {
         iframe.dataset.paused = "false";
         iframe.src = ytUrl(ytId, !SOUND_ENABLED, true);
       }
     } else {
-      // La vidéo est hors écran : on la met en pause pour couper le son
+      // Caché : on met en pause
       if (iframe.dataset.paused !== "true") {
         iframe.dataset.paused = "true";
         iframe.src = ytUrl(ytId, !SOUND_ENABLED, false);
@@ -624,8 +630,6 @@ toast("Publication impossible. Vérifie ton rôle.");
 }
 $("#pubSubmit").disabled=false;$("#pubSubmit").textContent="Publier";
 };
-
-// ... (Le reste de ton code pour renderEcole, renderRating, renderProfil, renderManageProfs reste identique) ...
 
 async function renderEcole(){
 view.innerHTML=`<div class="page">
