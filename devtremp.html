@@ -73,7 +73,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 .feed-header .brand span{color:#f5b301}
 
 /* POST YOUTUBE PLEIN ÉCRAN */
-.post-youtube{position:relative;width:100%;height:100%;overflow:hidden;background:#000}
+.post-youtube{position:relative;width:100%;height:100%;overflow:hidden;background:#000;cursor:pointer}
 .yt-bg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#000}
 .yt-bg iframe{
 position:absolute;
@@ -96,15 +96,6 @@ pointer-events:auto;
 .yt-info .tag{display:inline-block;background:rgba(245,179,1,.9);color:#111;font-size:11px;font-weight:900;padding:5px 10px;border-radius:6px;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px;max-width:100%;word-wrap:break-word}
 .yt-info .texte{font-size:15px;line-height:1.5;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.9);max-height:28vh;overflow-y:auto;padding-right:4px;word-wrap:break-word;overflow-wrap:anywhere}
 .yt-info .texte::-webkit-scrollbar{display:none}
-
-/* BADGE MUET ET CONTRÔLES SON */
-.yt-mute-badge{position:absolute;top:70px;right:16px;background:rgba(0,0,0,.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:800;z-index:15;display:flex;align-items:center;gap:6px;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);pointer-events:none}
-.yt-sound-btn{position:absolute;top:70px;right:16px;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.75);color:#fff;border:1px solid rgba(255,255,255,.15);font-size:20px;cursor:pointer;z-index:16;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);transition:transform .15s}
-.yt-sound-btn:active{transform:scale(.9)}
-.yt-sound-btn.on{background:rgba(245,179,1,.9);color:#111;border-color:#f5b301}
-
-/* CLICK OVERLAY pour masquer l'UI YouTube au clic */
-.yt-click-shield{position:absolute;inset:0;z-index:8;background:transparent;cursor:pointer}
 
 /* ACTIONS */
 .actions{position:absolute;right:12px;bottom:100px;display:flex;flex-direction:column;gap:18px;align-items:center;z-index:15}
@@ -231,7 +222,6 @@ const view=$("#view"),tabbar=$("#tabbar"),fab=$("#fab");
 let USER=null,CURTAB="accueil",UNSUBS=[];
 let FEED=[],FEED_LOADED=false,LAST_DOC=null,LOADING_MORE=false;
 let LIKES=new Set(),BRAVOS=new Set();
-let SOUND_UNLOCKED=false;
 const DEMO_VIDEOS=[
 {id:"demo_yt1",tag:"🎓 Vie scolaire",texte:"Découvrez l'ambiance de notre établissement en vidéo !",youtubeId:"dQw4w9WgXcQ",auteurNom:"CS LE TREMPLIN",dateStr:"Aujourd'hui",likes:42,bravos:18},
 {id:"demo_yt2",tag:"🏆 Réussite",texte:"Félicitations à nos élèves pour leurs excellents résultats !",youtubeId:"jNQXAC9IVRw",auteurNom:"CS LE TREMPLIN",dateStr:"Hier",likes:87,bravos:34},
@@ -261,8 +251,8 @@ m=s.match(/youtube\.com\/(?:embed|shorts|v)\/([a-zA-Z0-9_-]{11})/);
 if(m)return m[1];
 return null;
 }
-function ytUrl(id,muted){
-return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&autoplay=1&mute=${muted?1:0}&loop=1&playlist=${id}&controls=0&showinfo=0&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0`;
+function ytUrl(id,muted,autoplay=true){
+return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&mute=${muted?1:0}&loop=1&playlist=${id}&controls=1&showinfo=0&iv_load_policy=3&fs=0&cc_load_policy=0`;
 }
 function openDropdown(title,options,current,onSelect){
 const overlay=$("#ddOverlay"),sheet=$("#ddSheet"),list=$("#ddSheetList");
@@ -384,33 +374,14 @@ view.innerHTML=`<div class="feed-container" id="feedContainer">
 </div>
 </div>`;
 FEED=[];FEED_LOADED=false;LAST_DOC=null;
-SOUND_UNLOCKED=false;
 loadMoreFeed();
 const scroller=$("#feedScroller");
 let scrollDebounce;
 scroller.addEventListener("scroll",()=>{
-if(!SOUND_UNLOCKED){
-SOUND_UNLOCKED=true;
-document.querySelectorAll(".post-youtube iframe[data-ytid]").forEach(f=>{
-const id=f.dataset.ytid;
-f.src=ytUrl(id,false);
-});
-document.querySelectorAll(".yt-mute-badge").forEach(b=>b.remove());
-}
 clearTimeout(scrollDebounce);
 scrollDebounce=setTimeout(()=>{
 if(scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-800){loadMoreFeed();}
 },150);
-},{passive:true});
-scroller.addEventListener("touchstart",()=>{
-if(!SOUND_UNLOCKED){
-SOUND_UNLOCKED=true;
-document.querySelectorAll(".post-youtube iframe[data-ytid]").forEach(f=>{
-const id=f.dataset.ytid;
-f.src=ytUrl(id,false);
-});
-document.querySelectorAll(".yt-mute-badge").forEach(b=>b.remove());
-}
 },{passive:true});
 }
 async function loadMoreFeed(){
@@ -453,15 +424,13 @@ const H=container.clientHeight;
 inner.innerHTML=items.map((p,i)=>{
 const isYT=p.youtubeId&&p.youtubeId.trim()!=="";
 if(isYT){
-const src=ytUrl(p.youtubeId,true);
-return `<div class="post" data-id="${p.id}" data-idx="${i}" style="height:${H}px">
+const src=ytUrl(p.youtubeId,true,true);
+return `<div class="post" data-id="${p.id}" data-idx="${i}" data-ytid="${p.youtubeId}" style="height:${H}px">
 <div class="post-youtube">
 <div class="yt-bg">
-<iframe data-ytid="${esc(p.youtubeId)}" src="${src}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+<iframe data-ytid="${esc(p.youtubeId)}" src="${src}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
 </div>
-<div class="yt-click-shield"></div>
 <div class="yt-shade"></div>
-<div class="yt-mute-badge">🔇 Scrollez pour le son</div>
 <div class="yt-info">
 ${p.tag?`<div class="tag">${esc(p.tag)}</div>`:""}
 <div class="auteur">
@@ -510,6 +479,26 @@ ${p.tag?`<div class="annonce-tag">${esc(p.tag)}</div>`:""}
 </div>
 </div>`;
 }).join("");
+
+// === Tap sur vidéo = active le son UNE FOIS (recharge avec mute=0) ===
+inner.querySelectorAll(".post-youtube").forEach(postEl=>{
+postEl.addEventListener("click",(e)=>{
+// Si le clic est directement sur l'iframe (contrôles YouTube natifs), on laisse passer
+if(e.target.tagName==="IFRAME")return;
+if(e.target.closest(".actions"))return;
+const post=postEl.closest(".post");
+const ytId=post?.dataset.ytid;
+if(!ytId)return;
+const iframe=postEl.querySelector("iframe[data-ytid]");
+if(!iframe)return;
+// Si déjà avec son, ne rien faire
+if(iframe.dataset.muted==="false")return;
+// Active le son définitivement
+iframe.dataset.muted="false";
+iframe.src=ytUrl(ytId,false,true);
+});
+});
+
 inner.querySelectorAll(".act").forEach(a=>{
 a.onclick=async(e)=>{
 e.stopPropagation();
