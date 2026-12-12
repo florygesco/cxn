@@ -61,7 +61,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 .annonce-auteur .meta{display:flex;flex-direction:column;min-width:0}
 .annonce-auteur .an{font-weight:800;font-size:15px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .annonce-auteur .date{font-size:12px;color:rgba(255,255,255,.6);margin-top:2px}
-.annonce-texte{font-size:19px;line-height:1.55;font-weight:500;color:#fff;position:relative;z-index:1;text-align:left;word-wrap:break-word;letter-spacing:.2px;max-height:55vh;overflow-y:auto;padding-right:6px}
+.annonce-texte{font-size:19px;line-height:1.55;font-weight:500;color:#fff;position:relative;z-index:1;text-align:left;word-wrap:break-word;letter-spacing:.2px;max-height:55vh;overflow-y:auto;padding-right:6px;white-space:pre-wrap}
 .annonce-texte::-webkit-scrollbar{width:3px}
 .annonce-texte::-webkit-scrollbar-thumb{background:rgba(245,179,1,.5);border-radius:2px}
 .annonce-footer{position:absolute;left:24px;right:80px;bottom:24px;display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.5);font-weight:600;z-index:1}
@@ -69,7 +69,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 .post-img-info .auteur{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .post-img-info .av{width:34px;height:34px;border-radius:50%;background:#f5b301;color:#111;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;border:2px solid rgba(255,255,255,.3)}
 .post-img-info .an{font-weight:800;font-size:15px;color:#fff}
-.post-img-info .txt{font-size:14px;line-height:1.5;margin-bottom:8px;color:#fff;opacity:.95}
+.post-img-info .txt{font-size:14px;line-height:1.5;margin-bottom:8px;color:#fff;opacity:.95;white-space:pre-wrap}
 .post-img-info .date{font-size:11px;opacity:.65;color:#fff;display:flex;align-items:center;gap:4px}
 .post-img-info .tag{display:inline-block;background:rgba(245,179,1,.2);color:#f5b301;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;margin-bottom:8px}
 .feed-header{position:absolute;top:0;left:0;right:0;padding:16px;z-index:20;display:flex;justify-content:center;pointer-events:none;background:linear-gradient(rgba(0,0,0,.55),transparent)}
@@ -288,7 +288,6 @@ if(feed.scrollTop+feed.clientHeight>=feed.scrollHeight-800){loadMoreFeed();}
 async function loadMoreFeed(){
 if(LOADING_MORE)return;
 LOADING_MORE=true;
-const list=$("#feedList");
 try{
 const q=LAST_DOC
 ?query(collection(db,"publications"),startAfter(LAST_DOC),limit(30))
@@ -300,42 +299,26 @@ if(snap.docs.length>0)LAST_DOC=snap.docs[snap.docs.length-1];
 raw.forEach(p=>{if(!FEED.find(f=>f.id===p.id))FEED.push(p);});
 FEED.sort((a,b)=>tsMillis(b)-tsMillis(a));
 FEED_LOADED=true;
-if(FEED.length===0){
-list.innerHTML=`<div class="post"><div class="empty">
-<div style="font-size:40px">📭</div>
-<p style="margin-top:12px;font-size:15px">0 annonce chargée</p>
-<div style="margin-top:16px;font-size:12px;color:#f5b301;text-align:left;max-width:320px;margin-left:auto;margin-right:auto;background:rgba(245,179,1,.08);padding:14px;border-radius:10px;line-height:1.7">
-📊 <b>DIAGNOSTIC</b><br>
-• Docs bruts reçus : <b>${snap.size}</b><br>
-• Docs visibles : <b>${raw.length}</b><br>
-• Rôle connecté : <b>${USER?.role||"?"}</b><br>
-• Collection : <b>publications</b><br><br>
-${snap.size===0?"❌ Firestore renvoie 0 doc → règles ou mauvais projet":"❌ Filtre ou rendu bloquant"}
-</div>
-<button class="btn" style="margin-top:16px;width:auto;padding:10px 24px" onclick="location.reload()">Réessayer</button>
-</div></div>`;
-}else{
 renderFeed();
-}
 }catch(e){
+const list=$("#feedList");
+if(list){
 list.innerHTML=`<div class="post"><div class="empty">
 <div style="font-size:40px">⚠️</div>
-<p style="margin-top:12px;font-size:15px">Erreur Firestore</p>
-<div style="margin-top:16px;font-size:12px;color:#f5b301;text-align:left;max-width:320px;margin-left:auto;margin-right:auto;background:rgba(245,179,1,.08);padding:14px;border-radius:10px;line-height:1.7">
-• Code : <b>${e.code||"?"}</b><br>
-• Message : ${esc(e.message||"")}<br><br>
-${e.code==="permission-denied"?"❌ Règles Firestore bloquent la lecture.<br>→ Republie les règles dans Firebase Console.":""}
-${e.code==="failed-precondition"?"❌ Un orderBy traîne dans ton code.":""}
-</div>
+<p style="margin-top:12px;font-size:14px">Erreur : ${esc(e.code||"?")}</p>
 <button class="btn" style="margin-top:16px;width:auto;padding:10px 24px" onclick="location.reload()">Réessayer</button>
 </div></div>`;
+}
 }
 LOADING_MORE=false;
 }
 function renderFeed(){
 const list=$("#feedList");
 if(!list)return;
-if(!FEED.length){return;}
+if(!FEED.length){
+list.innerHTML=`<div class="post"><div class="empty"><div style="font-size:44px">📭</div><p style="margin-top:12px;font-size:15px">Aucune annonce</p></div></div>`;
+return;
+}
 const html=FEED.map((p,i)=>{
 const hasMedia=!!p.mediaUrl&&p.mediaUrl.trim()!=="";
 const isVideo=p.type==="video";
@@ -462,19 +445,17 @@ likes:0,bravos:0,
 dateStr:"À l'instant",
 createdAtLocal:now
 };
+FEED=[newPost,...FEED.filter(f=>f.id!==docRef.id)];
+FEED.sort((a,b)=>tsMillis(b)-tsMillis(a));
 if(CURTAB!=="accueil"){
 CURTAB="accueil";
 buildTabs();
 renderTab();
 setTimeout(()=>{
-FEED=[newPost,...FEED.filter(f=>f.id!==docRef.id)];
-FEED.sort((a,b)=>tsMillis(b)-tsMillis(a));
 renderFeed();
 $("#feed")?.scrollTo({top:0,behavior:"smooth"});
 },150);
 }else{
-FEED=[newPost,...FEED.filter(f=>f.id!==docRef.id)];
-FEED.sort((a,b)=>tsMillis(b)-tsMillis(a));
 renderFeed();
 $("#feed")?.scrollTo({top:0,behavior:"smooth"});
 }
@@ -623,49 +604,6 @@ renderManageProfs();
 });
 }catch(e){toast(e.message);}
 }
-document.body.insertAdjacentHTML('beforeend',`
-<button id="diagBtn" style="position:fixed;bottom:150px;left:16px;width:52px;height:52px;border-radius:50%;background:#e00;color:#fff;border:none;font-size:24px;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,.5);cursor:pointer;display:flex;align-items:center;justify-content:center">🔍</button>
-<div id="diagBox" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;color:#0f0;padding:16px;z-index:99998;font-family:monospace;font-size:13px;overflow:auto;white-space:pre-wrap;line-height:1.5"></div>
-`);
-$("#diagBtn").onclick=async()=>{
-const box=$("#diagBox");
-box.style.display="block";
-box.textContent="DIAGNOSTIC EN COURS...\n\n";
-let txt="";
-txt+="👤 USER: "+(USER?USER.nom+" ("+USER.role+")":"non connecté")+"\n";
-txt+="🆔 UID: "+(USER?USER.uid:"—")+"\n";
-txt+="📦 Projet: gesco-67c43\n\n";
-if(!USER){box.textContent=txt+"❌ Pas connecté";return;}
-try{
-txt+="📂 Lecture collection 'publications'...\n\n";
-const snap=await getDocs(collection(db,"publications"));
-txt+="✅ Docs reçus : "+snap.size+"\n\n";
-if(snap.size===0){
-txt+="❌ Firestore renvoie 0 document.\n";
-txt+="→ Vérifie que tu es bien sur le projet 'gesco-67c43' dans Firebase Console.\n";
-txt+="→ Vérifie que les règles sont PUBLIÉES (pas juste éditées).\n";
-}else{
-snap.forEach(d=>{
-const p=d.data();
-txt+="──────────────────\n";
-txt+="ID      : "+d.id.slice(0,12)+"...\n";
-txt+="tag     : "+p.tag+"\n";
-txt+="visible : "+p.visible+" ("+typeof p.visible+")\n";
-txt+="role    : "+p.role+"\n";
-txt+="texte   : "+(p.texte||"").slice(0,50)+"...\n";
-txt+="mediaUrl: '"+p.mediaUrl+"' (len="+(p.mediaUrl||"").length+")\n";
-txt+="→ Affiché : "+(p.visible!==false?"OUI ✅":"NON (visible=false) ❌")+"\n";
-});
-}
-}catch(e){
-txt+="❌ ERREUR : "+e.code+"\n"+e.message+"\n\n";
-if(e.code==="permission-denied") txt+="→ Les règles Firestore bloquent la lecture.\n→ Republie les règles dans Firebase Console.\n";
-if(e.code==="failed-precondition") txt+="→ Index manquant (orderBy quelque part).\n";
-}
-txt+="\n\n▼ Touche n'importe où pour fermer";
-box.textContent=txt;
-box.onclick=()=>{box.style.display="none";};
-};
 onAuthStateChanged(auth,async u=>{
 if(u){
 try{
