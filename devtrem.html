@@ -96,7 +96,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 .stars{display:flex;gap:6px;margin-top:10px}
 .star{font-size:28px;color:#f5b301;cursor:pointer;line-height:1}
 .star.off{color:#d8d8d8}
-.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1a3d7c;color:#fff;padding:12px 20px;border-radius:24px;font-size:14px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;font-weight:600}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1a3d7c;color:#fff;padding:12px 20px;border-radius:24px;font-size:14px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;font-weight:600;max-width:85%;text-align:center}
 .toast.on{opacity:1}
 .loader{display:flex;justify-content:center;padding:40px}
 .spin{width:32px;height:32px;border:3px solid #dfe3ec;border-top-color:#1a3d7c;border-radius:50%;animation:s 1s linear infinite}
@@ -112,7 +112,7 @@ html,body{height:100%;overflow:hidden;background:#000;font-family:-apple-system,
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import{getFirestore,doc,setDoc,getDoc,collection,getDocs,query,where,orderBy,limit,onSnapshot,serverTimestamp,updateDoc,increment,startAfter}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import{getFirestore,doc,setDoc,getDoc,collection,getDocs,query,where,orderBy,limit,serverTimestamp,updateDoc,increment,startAfter}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyDX430AIfzzgfq3o8tXHwQfIptgWOZ-K8c",authDomain:"gesco-67c43.firebaseapp.com",projectId:"gesco-67c43",storageBucket:"gesco-67c43.firebasestorage.app",messagingSenderId:"333004443566",appId:"1:333004443566:web:76082c319083db10e9023f",measurementId:"G-92L76S4V7H"};
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
@@ -120,12 +120,13 @@ const view=$("#view"),tabbar=$("#tabbar");
 let USER=null,CURTAB="accueil",UNSUBS=[];
 let FEED=[],FEED_LOADED=false,DEMO_INJECTED=false,LAST_DOC=null,LOADING_MORE=false;
 let LIKES=new Set(),BRAVOS=new Set();
-const OPTIONS=["COMMERCIALE ET GESTION","HUMANITÉ PÉDAGOGIQUE","SCIENCE","ÉLECTRICITÉ","MÉCANIQUE GÉNÉRALE","COUOE ET COUTURE"];
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2500);}
+const OPTIONS=["COMMERCIALE ET GESTION","HUMANITÉ PÉDAGOGIQUE","SCIENCE","ÉLECTRICITÉ","MÉCANIQUE GÉNÉRALE","COUPE ET COUTURE"];
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2800);}
 function esc(s){return(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function fmtDate(ts){try{return ts?.toDate?ts.toDate().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}):""}catch{return""}}
 function clearUnsubs(){UNSUBS.forEach(u=>{try{u()}catch{}});UNSUBS=[];}
-function genEmail(nom){const base=nom.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,".").replace(/\.+/g,".").replace(/^\.|\.$/g,"");return`${base}.${Date.now().toString().slice(-6)}@tremplin.edu`;}
+function slug(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,".").replace(/\.+/g,".").replace(/^\.|\.$/g,"");}
+function genEmail(nom,role){const base=slug(nom)||"utilisateur";const salt=Date.now().toString(36).slice(-5);const prefix=role==="eleve"?"e":role==="professeur"?"p":"d";return`${prefix}.${base}.${salt}@tremplin.edu`;}
 function makeDropdown(container,placeholder,options,onSelect){
 container.innerHTML=`<div class="dd-head empty"><span>${placeholder}</span><span class="arrow">▼</span></div><div class="dd-list">${options.map(o=>`<div class="dd-item" data-v="${esc(o)}">${esc(o)}</div>`).join("")}</div>`;
 const head=container.querySelector(".dd-head");
@@ -153,8 +154,8 @@ view.innerHTML=`<div class="auth-wrap">
 <div class="role" data-r="direction">Direction</div>
 </div>
 <div id="eleveFields"></div>
-<div class="link" id="goLogin">Déjà un compte ? Se connecter</div>
 <button class="btn" id="btnReg">S'inscrire</button>
+<div class="link" id="goLogin">Déjà un compte ? Se connecter</div>
 </div>`;
 let role=null,classe="",option="";
 const eleveFields=$("#eleveFields");
@@ -180,28 +181,34 @@ classe=$("#rClasse")?.value.trim()||"";
 if(!classe)return toast("Classe requise");
 if(!option)return toast("Option requise");
 }
-const email=genEmail(nom);
+const btn=$("#btnReg");btn.disabled=true;btn.textContent="Création...";
+const email=genEmail(nom,role);
 try{
 const{user}=await createUserWithEmailAndPassword(auth,email,pass);
 await setDoc(doc(db,"users",user.uid),{nom,email,role,photoURL:"",classe:role==="eleve"?classe:"",option:role==="eleve"?option:"",identifiant:user.uid.slice(0,8).toUpperCase(),createdAt:serverTimestamp()});
 toast("Compte créé ✅");
-}catch(e){toast("Erreur: "+e.message);}
+}catch(e){toast("Erreur: "+e.message);btn.disabled=false;btn.textContent="S'inscrire";}
 };
 }else{
 view.innerHTML=`<div class="auth-wrap">
 <div class="logo">CS LE <span>TREMPLIN</span></div>
 <div class="sub">Une école dans une seule application</div>
-<input class="inp" id="lEmail" type="email" placeholder="Email (@tremplin.edu)">
+<input class="inp" id="lNom" placeholder="Nom complet">
 <input class="inp" id="lPass" type="password" placeholder="Mot de passe">
 <button class="btn" id="btnLog">Se connecter</button>
 <button class="btn alt" id="goReg" style="margin-top:12px">Créer un compte</button>
 </div>`;
 $("#goReg").onclick=()=>showAuth("register");
 $("#btnLog").onclick=async()=>{
-const email=$("#lEmail").value.trim(),pass=$("#lPass").value;
-if(!email||!pass)return toast("Email et mot de passe requis");
-try{await signInWithEmailAndPassword(auth,email,pass);}
-catch(e){toast("Erreur: "+e.message);}
+const nom=$("#lNom").value.trim(),pass=$("#lPass").value;
+if(!nom||!pass)return toast("Nom et mot de passe requis");
+const btn=$("#btnLog");btn.disabled=true;btn.textContent="Connexion...";
+try{
+const usersQ=await getDocs(collection(db,"users"));
+const match=usersQ.docs.map(d=>({id:d.id,...d.data()})).find(u=>slug(u.nom||"")===slug(nom));
+if(!match)throw new Error("Aucun compte trouvé pour ce nom");
+await signInWithEmailAndPassword(auth,match.email,pass);
+}catch(e){toast("Erreur: "+e.message.replace("Firebase: ",""));btn.disabled=false;btn.textContent="Se connecter";}
 };
 }
 }
@@ -404,7 +411,6 @@ ${p.photoURL?`<img class="prof-ava" src="${esc(p.photoURL)}">`:`<div class="prof
 </div>
 <div class="card">
 <div class="row"><span class="k">Identifiant</span><span class="v">${esc(p.identifiant||"—")}</span></div>
-<div class="row"><span class="k">Email</span><span class="v" style="font-size:12px">${esc(p.email||"—")}</span></div>
 ${p.role==="eleve"?`<div class="row"><span class="k">Classe</span><span class="v">${esc(p.classe||"—")}</span></div><div class="row"><span class="k">Option</span><span class="v">${esc(p.option||"—")}</span></div>`:""}
 <div class="row"><span class="k">Établissement</span><span class="v">CS LE TREMPLIN</span></div>
 </div>
