@@ -24,7 +24,7 @@ label{display:block;font-size:11px;font-weight:800;color:var(--ink2);text-transf
 input,textarea,select{width:100%;padding:12px;border:1.5px solid var(--ln);border-radius:12px;background:var(--sf2);color:var(--ink);font-size:14px;font-family:inherit}
 input:focus,textarea:focus,select:focus{outline:0;border-color:var(--p)}
 textarea{resize:none;min-height:64px}
-.btn{width:100%;padding:14px;border-radius:13px;font-weight:900;font-size:14px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
+.btn{width:100%;padding:14px;border-radius:13px;font-weight:900;font-size:14px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;text-decoration:none}
 .btn.primary{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff}
 .btn.green{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff}
 .btn.ghost{background:var(--sf2);color:var(--ink2)}
@@ -38,9 +38,7 @@ textarea{resize:none;min-height:64px}
 .coord .box b{font-size:15px;font-weight:900;color:var(--p);font-variant-numeric:tabular-nums}
 .meta{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--mut);margin-top:8px;padding-top:8px;border-top:1px solid var(--ln)}
 .status{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:11px;font-weight:900;text-transform:uppercase}
-.status.ok{background:rgba(22,163,74,.18);color:#4ade80;border:1px solid rgba(34,197,94,.45)}
 .status.wait{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
-.status.err{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.45)}
 .list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .item{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:11px 12px;display:flex;gap:10px;align-items:center}
 .item .ic{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ea580c);display:grid;place-items:center;flex-shrink:0;font-size:16px}
@@ -53,12 +51,9 @@ nav button{flex:1;padding:11px;border-radius:15px;background:transparent;border:
 nav button.on{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff}
 nav button .ico{font-size:18px}
 .map-wrap{border-radius:14px;overflow:hidden;border:1px solid var(--ln);margin-top:10px;position:relative}
-.map-wrap div[id$="Map"]{width:100%;height:280px;background:#111c33}
-.map-wrap div[id="liveMap"]{height:300px}
+#liveMap{width:100%;height:300px;background:#111c33}
 .hidden{display:none!important}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--p);border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:800;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:90%}
-.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -108,8 +103,7 @@ nav button .ico{font-size:18px}
 <div id="liveInfo"></div>
 <div class="map-wrap"><div id="liveMap"></div></div>
 <div class="row" style="margin-top:10px">
-<button class="btn green" id="btnFollow">📡 Démarrer le suivi GPS</button>
-<button class="btn ghost" id="btnRecalc">🔄 Recalculer</button>
+<button class="btn ghost" id="btnRecalc">🔄 Actualiser</button>
 </div>
 <button class="btn green" id="btnDone">✅ Livrée</button>
 <button class="btn danger" id="btnCancel">Annuler la livraison</button>
@@ -123,16 +117,14 @@ nav button .ico{font-size:18px}
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const STORE_KEY = "rapido_points_v3";
-const ACTIVE_KEY = "rapido_active_delivery_v3";
+const STORE_KEY = "rapido_points_v4";
+const ACTIVE_KEY = "rapido_active_delivery_v4";
 const ZONE = { minLat:-11.72, maxLat:-11.64, minLng:27.44, maxLng:27.54 };
 const inZone = (lat,lng) => lat>=ZONE.minLat && lat<=ZONE.maxLat && lng>=ZONE.minLng && lng<=ZONE.maxLng;
 let current = { lat:null, lng:null, source:"" };
 let points = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let active = JSON.parse(localStorage.getItem(ACTIVE_KEY) || "null");
-let watchId = null;
-let driverPos = null;
-let liveMap = null, clientMarker = null, driverMarker = null, routeLine = null;
+let liveMap = null, clientMarker = null;
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
 function savePoints(){ localStorage.setItem(STORE_KEY, JSON.stringify(points)); }
 function saveActive(){ active ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(active)) : localStorage.removeItem(ACTIVE_KEY); }
@@ -220,64 +212,47 @@ liveMap = L.map("liveMap").setView([lat,lng], 15);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap" }).addTo(liveMap);
 }
 }
-function setMarkers(clientLat, clientLng, drvLat, drvLng){
+function setClientMarker(lat,lng){
 if(!clientMarker){
-clientMarker = L.marker([clientLat, clientLng], {
-icon: L.divIcon({ className:"", html:'<div style="width:18px;height:18px;border-radius:50%;background:#22c55e;border:3px solid #fff;box-shadow:0 0 10px #22c55e"></div>', iconSize:[18,18] })
+clientMarker = L.marker([lat,lng], {
+icon: L.divIcon({
+className:"",
+html:'<div style="width:18px;height:18px;border-radius:50%;background:#22c55e;border:3px solid #fff;box-shadow:0 0 10px #22c55e"></div>',
+iconSize:[18,18]
+})
 }).addTo(liveMap);
-} else clientMarker.setLatLng([clientLat, clientLng]);
-if(drvLat != null){
-if(!driverMarker){
-driverMarker = L.marker([drvLat, drvLng], {
-icon: L.divIcon({ className:"", html:'<div style="width:20px;height:20px;border-radius:50%;background:#f59e0b;border:3px solid #fff;box-shadow:0 0 12px #f59e0b"></div>', iconSize:[20,20] })
-}).addTo(liveMap);
-} else driverMarker.setLatLng([drvLat, drvLng]);
+} else {
+clientMarker.setLatLng([lat,lng]);
 }
 }
-async function drawRoute(fromLat, fromLng, toLat, toLng){
-const url = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
-const r = await fetch(url);
-const d = await r.json();
-if(!d.routes || !d.routes.length) return null;
-const coords = d.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-return { coords, distance: d.routes[0].distance, duration: d.routes[0].duration };
-}
-async function renderLive(){
+function renderLive(){
 if(!active){ $("liveCard").style.display="none"; return; }
 $("liveCard").style.display="block";
 const p = active.point;
 initLiveMap(p.lat, p.lng);
-const drvLat = driverPos ? driverPos.lat : null;
-const drvLng = driverPos ? driverPos.lng : null;
-setMarkers(p.lat, p.lng, drvLat, drvLng);
-if(routeLine){ liveMap.removeLayer(routeLine); routeLine = null; }
-let infoHtml = `
+setClientMarker(p.lat, p.lng);
+liveMap.setView([p.lat, p.lng], 16);
+const lat = p.lat, lng = p.lng;
+const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+const osmUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${lat}%2C${lng}`;
+const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+const waUrl = `https://wa.me/?text=${encodeURIComponent("Position client : " + lat.toFixed(6) + ", " + lng.toFixed(6) + "\nhttps://www.google.com/maps?q=" + lat + "," + lng)}`;
+const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(p.name)})`;
+$("liveInfo").innerHTML = `
 <div class="meta" style="border-top:0;padding-top:0;margin-top:0"><span>Client</span><b style="color:var(--ink)">${escapeHtml(p.name)}</b></div>
-<div class="meta"><span>Coordonnées</span><b style="color:var(--ink)">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}</b></div>`;
-if(driverPos){
-try{
-const route = await drawRoute(driverPos.lat, driverPos.lng, p.lat, p.lng);
-if(route){
-routeLine = L.polyline(route.coords, { color:"#f59e0b", weight:5, opacity:.85 }).addTo(liveMap);
-liveMap.fitBounds(routeLine.getBounds(), { padding:[30,30] });
-const min = Math.round(route.duration / 60);
-const km = (route.distance / 1000).toFixed(2);
-infoHtml += `<div class="meta"><span>Distance restante</span><b style="color:#fbbf24">${km} km</b></div>
-<div class="meta"><span>Durée estimée</span><b style="color:#fbbf24">${min} min</b></div>`;
-} else {
-liveMap.setView([p.lat, p.lng], 16);
-}
-}catch{ liveMap.setView([p.lat, p.lng], 16); }
-} else {
-liveMap.setView([p.lat, p.lng], 16);
-infoHtml += `<div class="meta"><span>Livreur</span><b style="color:var(--mut)">Suivi non démarré</b></div>`;
-}
-infoHtml += `<div class="meta"><span>Statut</span><span class="status wait">En route</span></div>`;
-$("liveInfo").innerHTML = infoHtml;
+<div class="meta"><span>Coordonnées</span><b style="color:var(--ink)">${lat.toFixed(6)}, ${lng.toFixed(6)}</b></div>
+<div class="meta"><span>Statut</span><span class="status wait">En route</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+<a class="btn green" href="${googleUrl}" target="_blank" rel="noopener">🗺️ Google Maps</a>
+<a class="btn ghost" href="${osmUrl}" target="_blank" rel="noopener">🧭 OSM</a>
+<a class="btn ghost" href="${wazeUrl}" target="_blank" rel="noopener">🚗 Waze</a>
+<a class="btn ghost" href="${waUrl}" target="_blank" rel="noopener">📤 WhatsApp</a>
+</div>
+<a class="btn primary" href="${geoUrl}">📍 Ouvrir dans l'app de navigation</a>
+<div style="font-size:10.5px;color:var(--mut);font-weight:700;text-align:center;margin-top:8px">Le guidage vocal et le suivi sont gérés par l'app ouverte.</div>`;
 }
 function startDelivery(point){
-active = { point, startedAt: Date.now(), status:"en_route" };
-driverPos = null;
+active = { point, startedAt: Date.now(), status: "en_route" };
 saveActive();
 renderLive();
 toast("Livraison déclenchée : " + point.name);
@@ -288,48 +263,18 @@ const p = points.find(x => x.id === id);
 if(!p) return toast("Choisissez un point");
 startDelivery(p);
 };
-$("btnFollow").onclick = () => {
-if(watchId != null){ toast("Suivi déjà actif"); return; }
-if(!navigator.geolocation){ toast("Géolocalisation non supportée"); return; }
-$("btnFollow").disabled = true;
-$("btnFollow").innerHTML = '<span class="spinner"></span>Démarrage…';
-watchId = navigator.geolocation.watchPosition(
-pos => {
-driverPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
-renderLive();
-$("btnFollow").innerHTML = "📡 Suivi actif";
-$("btnFollow").classList.remove("green");
-$("btnFollow").classList.add("primary");
-},
-err => {
-watchId = null;
-$("btnFollow").disabled = false;
-$("btnFollow").innerHTML = "📡 Démarrer le suivi GPS";
-$("btnFollow").classList.add("green");
-$("btnFollow").classList.remove("primary");
-toast("Suivi refusé — activez la position pour ce site");
-},
-{ enableHighAccuracy:true, maximumAge:0, timeout:15000 }
-);
-};
-$("btnRecalc").onclick = () => { renderLive(); toast("Itinéraire recalculé"); };
+$("btnRecalc").onclick = () => { renderLive(); toast("Carte actualisée"); };
 $("btnDone").onclick = () => {
-if(watchId != null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
-active=null; driverPos=null; saveActive(); renderLive();
-$("btnFollow").disabled = false;
-$("btnFollow").innerHTML = "📡 Démarrer le suivi GPS";
-$("btnFollow").classList.add("green");
-$("btnFollow").classList.remove("primary");
+active = null;
+saveActive();
+renderLive();
 toast("Livraison marquée livrée ✅");
 };
 $("btnCancel").onclick = () => {
 if(!confirm("Annuler la livraison en cours ?")) return;
-if(watchId != null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
-active=null; driverPos=null; saveActive(); renderLive();
-$("btnFollow").disabled = false;
-$("btnFollow").innerHTML = "📡 Démarrer le suivi GPS";
-$("btnFollow").classList.add("green");
-$("btnFollow").classList.remove("primary");
+active = null;
+saveActive();
+renderLive();
 toast("Livraison annulée");
 };
 document.querySelectorAll("nav button").forEach(b => {
