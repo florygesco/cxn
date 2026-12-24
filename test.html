@@ -62,7 +62,7 @@ nav button .ico{font-size:18px}
 <div id="app">
 <header>
 <h1>RAPIDOFLY</h1>
-<span class="badge">Golf Karavia · Annexe</span>
+<span class="badge" id="zoneBadge">Mode test</span>
 </header>
 <main>
 <section class="tab on" id="tabPrise">
@@ -119,8 +119,6 @@ const inZone = (lat,lng) => lat>=ZONE.minLat && lat<=ZONE.maxLat && lng>=ZONE.mi
 let geo = { lat:null, lng:null, acc:null };
 let points = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
 let active = JSON.parse(localStorage.getItem(ACTIVE_KEY) || "null");
-let watchId = null;
-
 function toast(msg){
 const t = document.createElement("div");
 t.className = "toast"; t.textContent = msg;
@@ -129,8 +127,12 @@ setTimeout(() => t.remove(), 2200);
 }
 function savePoints(){ localStorage.setItem(STORE_KEY, JSON.stringify(points)); }
 function saveActive(){ active ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(active)) : localStorage.removeItem(ACTIVE_KEY); }
-
-/* ===== ONGLETS ===== */
+function updateZoneBadge(lat,lng){
+const b = $("zoneBadge");
+if(lat == null){ b.textContent = "Mode test"; b.style.background = "rgba(245,158,11,.18)"; b.style.borderColor = "rgba(245,158,11,.45)"; b.style.color = "#fbbf24"; return; }
+if(inZone(lat,lng)){ b.textContent = "Dans la zone"; b.style.background = "rgba(22,163,74,.18)"; b.style.borderColor = "rgba(34,197,94,.45)"; b.style.color = "#4ade80"; }
+else { b.textContent = "Hors zone"; b.style.background = "rgba(239,68,68,.18)"; b.style.borderColor = "rgba(239,68,68,.45)"; b.style.color = "#f87171"; }
+}
 document.querySelectorAll("nav button").forEach(b => {
 b.onclick = () => {
 document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
@@ -140,14 +142,12 @@ $("tab" + b.dataset.tab.charAt(0).toUpperCase() + b.dataset.tab.slice(1)).classL
 if(b.dataset.tab === "suivi") refreshSuivi();
 };
 });
-
-/* ===== PRISE : GPS ===== */
-function setGeoStatus(txt, cls){
+function setGeoStatus(txt){
 $("geoStatus").innerHTML = `<span>${txt}</span><span id="geoAcc">${geo.acc ? "±" + Math.round(geo.acc) + " m" : "—"}</span>`;
 }
 $("btnGeo").onclick = () => {
 if(!navigator.geolocation) return toast("Géolocalisation non supportée");
-setGeoStatus("Recherche…", "wait");
+setGeoStatus("Recherche…");
 $("btnGeo").disabled = true;
 $("btnGeo").innerHTML = '<span class="spinner"></span>Localisation…';
 navigator.geolocation.getCurrentPosition(
@@ -157,14 +157,14 @@ geo.lng = pos.coords.longitude;
 geo.acc = pos.coords.accuracy;
 $("pLat").textContent = geo.lat.toFixed(6);
 $("pLng").textContent = geo.lng.toFixed(6);
-setGeoStatus("Position obtenue", "ok");
+setGeoStatus("Position obtenue");
+updateZoneBadge(geo.lat, geo.lng);
 $("btnGeo").disabled = false;
 $("btnGeo").innerHTML = "📍 Actualiser ma position";
 $("btnSave").disabled = false;
-if(!inZone(geo.lat, geo.lng)) toast("⚠️ Hors zone Golf Karavia");
 },
 err => {
-setGeoStatus("Échec : " + (err.message || "refusé"), "err");
+setGeoStatus("Échec : " + (err.message || "refusé"));
 $("btnGeo").disabled = false;
 $("btnGeo").innerHTML = "📍 Réessayer";
 toast("Autorisez la localisation");
@@ -172,7 +172,6 @@ toast("Autorisez la localisation");
 { enableHighAccuracy:true, timeout:15000, maximumAge:0 }
 );
 };
-
 $("btnSave").onclick = () => {
 const name = $("pName").value.trim();
 if(name.length < 2) return toast("Indiquez un nom");
@@ -193,9 +192,8 @@ renderPoints();
 fillSelect();
 $("pName").value = "";
 $("pNote").value = "";
-toast("Point enregistré" + (pt.zone ? "" : " (hors zone)"));
+toast("Point enregistré" + (pt.zone ? " · dans la zone" : " · hors zone (test)"));
 };
-
 function renderPoints(){
 const list = $("pointsList");
 if(!points.length){
@@ -206,10 +204,10 @@ return;
 $("pointsEmpty").classList.add("hidden");
 list.innerHTML = points.map(p => `
 <div class="item">
-<div class="ic">${p.zone ? "📍" : "⚠️"}</div>
+<div class="ic">${p.zone ? "📍" : "🧪"}</div>
 <div class="info">
 <b>${escapeHtml(p.name)}</b>
-<span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · ${new Date(p.createdAt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span>
+<span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · ${new Date(p.createdAt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}${p.zone ? "" : " · hors zone"}</span>
 </div>
 <button class="go" data-go="${p.id}">Livrer</button>
 </div>`).join("");
@@ -217,21 +215,18 @@ list.querySelectorAll("[data-go]").forEach(b => {
 b.onclick = () => {
 const p = points.find(x => x.id === b.dataset.go);
 if(!p) return;
-if(!p.zone) return toast("Point hors zone Golf Karavia");
 startDelivery(p);
 switchTab("suivi");
 };
 });
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-
-/* ===== SUIVI ===== */
 function fillSelect(){
 const sel = $("sPoint");
-const opts = points.filter(p => p.zone).map(p => `<option value="${p.id}">${escapeHtml(p.name)} — ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</option>`).join("");
-sel.innerHTML = opts || '<option value="">Aucun point en zone</option>';
-$("btnStart").disabled = !points.some(p => p.zone);
-if(points.some(p => p.zone)) sel.value = points.find(p => p.zone).id;
+const opts = points.map(p => `<option value="${p.id}">${escapeHtml(p.name)} — ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}${p.zone ? "" : " (hors zone)"}</option>`).join("");
+sel.innerHTML = opts || '<option value="">Aucun point</option>';
+$("btnStart").disabled = !points.length;
+if(points.length) sel.value = points[0].id;
 }
 function switchTab(name){
 document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
@@ -275,7 +270,6 @@ $("btnStart").onclick = () => {
 const id = $("sPoint").value;
 const p = points.find(x => x.id === id);
 if(!p) return toast("Choisissez un point");
-if(!p.zone) return toast("Point hors zone");
 startDelivery(p);
 };
 $("btnRefresh").onclick = () => { renderLive(); toast("Carte actualisée"); };
@@ -292,12 +286,11 @@ saveActive();
 renderLive();
 toast("Livraison annulée");
 };
-
-/* ===== INIT ===== */
 renderPoints();
 fillSelect();
 renderLive();
 if(!points.length) $("pointsEmpty").classList.remove("hidden");
+updateZoneBadge(null, null);
 </script>
 </body>
 </html>
