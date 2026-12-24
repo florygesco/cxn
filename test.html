@@ -2,294 +2,63 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>RAPIDOFLY — Prise & Guidage</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Préremplir Maps</title>
 <style>
-:root{--bg:#060b17;--sf:#0e1628;--sf2:#152036;--ln:#1b2538;--ink:#f8fafc;--ink2:#cbd5e1;--mut:#94a3b8;--p:#f59e0b;--g:#22c55e;--r:#ef4444}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
-#app{display:flex;flex-direction:column;height:100%}
-header{padding:14px 16px;border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:10px;flex-shrink:0}
-header h1{font-size:18px;font-weight:900;background:linear-gradient(180deg,#fff 30%,#fbbf24);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-header .badge{margin-left:auto;font-size:10px;font-weight:900;padding:4px 9px;border-radius:99px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.45);color:#fbbf24}
-main{flex:1;overflow-y:auto;padding:14px 14px 90px}
-.tab{display:none}
-.tab.on{display:block}
-.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
-.card h2{font-size:14px;font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--p)}
-label{display:block;font-size:11px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
-input,textarea,select{width:100%;padding:12px;border:1.5px solid var(--ln);border-radius:12px;background:var(--sf2);color:var(--ink);font-size:14px;font-family:inherit}
-input:focus,textarea:focus,select:focus{outline:0;border-color:var(--p)}
-textarea{resize:none;min-height:64px}
-.btn{width:100%;padding:14px;border-radius:13px;font-weight:900;font-size:14px;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;text-decoration:none}
-.btn.primary{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff}
-.btn.green{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff}
-.btn.ghost{background:var(--sf2);color:var(--ink2)}
-.btn:disabled{background:var(--sf2);color:var(--mut);cursor:not-allowed}
-.btn.danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff}
-.row{display:flex;gap:8px}
-.row .btn{margin-top:0}
-.coord{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.coord .box{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:10px;text-align:center}
-.coord .box small{display:block;font-size:9.5px;font-weight:900;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}
-.coord .box b{font-size:15px;font-weight:900;color:var(--p);font-variant-numeric:tabular-nums}
-.meta{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--mut);margin-top:8px;padding-top:8px;border-top:1px solid var(--ln)}
-.status{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:11px;font-weight:900;text-transform:uppercase}
-.status.wait{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
-.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.item{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:11px 12px;display:flex;gap:10px;align-items:center}
-.item .ic{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ea580c);display:grid;place-items:center;flex-shrink:0;font-size:16px}
-.item .info{flex:1;min-width:0}
-.item .info b{display:block;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .info span{display:block;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:2px}
-.item .go{padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;font-size:11px;font-weight:900;border:0;cursor:pointer;flex-shrink:0}
-nav{position:fixed;bottom:12px;left:12px;right:12px;background:rgba(14,22,40,.85);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(148,163,184,.22);border-radius:22px;padding:8px;display:flex;gap:6px;box-shadow:0 16px 40px rgba(0,0,0,.75);z-index:50}
-nav button{flex:1;padding:11px;border-radius:15px;background:transparent;border:0;color:var(--mut);font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
-nav button.on{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff}
-nav button .ico{font-size:18px}
-.map-wrap{border-radius:14px;overflow:hidden;border:1px solid var(--ln);margin-top:10px;position:relative}
-#liveMap{width:100%;height:300px;background:#111c33}
-.hidden{display:none!important}
-.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--p);border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:800;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.6);max-width:90%}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#060b17;color:#f8fafc;font-family:Inter,system-ui,sans-serif;padding:20px;min-height:100vh}
+h1{font-size:20px;font-weight:900;margin-bottom:6px}
+p{font-size:12px;color:#94a3b8;margin-bottom:18px}
+label{display:block;font-size:11px;font-weight:800;color:#cbd5e1;text-transform:uppercase;margin-bottom:6px}
+input{width:100%;padding:14px;border:1.5px solid #1b2538;border-radius:12px;background:#0e1628;color:#fff;font-size:16px;margin-bottom:12px}
+input:focus{outline:0;border-color:#f59e0b}
+button,a{display:flex;align-items:center;justify-content:center;width:100%;padding:15px;border-radius:13px;font-weight:900;font-size:15px;border:0;cursor:pointer;text-decoration:none;margin-top:10px}
+.open{background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff}
+.copy{background:#152036;color:#cbd5e1}
+.link{margin-top:14px;padding:12px;border-radius:12px;background:#0e1628;border:1px dashed #f59e0b;font-size:12px;word-break:break-all;color:#fde68a;font-weight:700}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#0e1628;border:1px solid #1b2538;border-left:4px solid #f59e0b;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:800}
 </style>
 </head>
 <body>
-<div id="app">
-<header>
-<h1>RAPIDOFLY</h1>
-<span class="badge" id="zoneBadge">Mode test</span>
-</header>
-<main>
-<section class="tab on" id="tabPrise">
-<div class="card">
-<h2><span class="dot"></span>Informations du point</h2>
-<label>Client / repère</label>
-<input id="pName" placeholder="Ex: Mama Sarah — portail bleu">
-<label style="margin-top:10px">Détails (optionnel)</label>
-<textarea id="pNote" placeholder="Av. …, référence, téléphone…"></textarea>
-</div>
-<div class="card">
-<h2><span class="dot"></span>Coordonnées (saisie manuelle)</h2>
-<div class="row">
-<div style="flex:1"><label>Latitude</label><input id="mLat" type="number" step="0.000001" placeholder="-11.684483"></div>
-<div style="flex:1"><label>Longitude</label><input id="mLng" type="number" step="0.000001" placeholder="27.485671"></div>
-</div>
-<button class="btn ghost" id="btnApplyManual">Appliquer les coordonnées</button>
-<div class="coord">
-<div class="box"><small>Latitude</small><b id="pLat">—</b></div>
-<div class="box"><small>Longitude</small><b id="pLng">—</b></div>
-</div>
-<div class="meta"><span id="pSource">Aucune coordonnée</span><span id="pZone">—</span></div>
-<button class="btn green" id="btnSave" disabled>💾 Enregistrer le point</button>
-</div>
-<div class="card">
-<h2><span class="dot"></span>Points enregistrés</h2>
-<div id="pointsList" class="list"></div>
-<div id="pointsEmpty" style="font-size:12px;color:var(--mut);font-weight:600;padding:8px 0">Aucun point enregistré</div>
-</div>
-</section>
-<section class="tab" id="tabSuivi">
-<div class="card">
-<h2><span class="dot"></span>Déclencher une livraison</h2>
-<label>Choisir un point</label>
-<select id="sPoint"></select>
-<button class="btn primary" id="btnStart" disabled>🚀 Déclencher la livraison</button>
-</div>
-<div class="card" id="liveCard" style="display:none">
-<h2><span class="dot"></span>Guidage du livreur</h2>
-<div id="liveInfo"></div>
-<div class="map-wrap"><div id="liveMap"></div></div>
-<div class="row" style="margin-top:10px">
-<button class="btn ghost" id="btnRecalc">🔄 Actualiser</button>
-</div>
-<button class="btn green" id="btnDone">✅ Livrée</button>
-<button class="btn danger" id="btnCancel">Annuler la livraison</button>
-</div>
-</section>
-</main>
-<nav>
-<button class="on" data-tab="prise"><span class="ico">📍</span>Prise</button>
-<button data-tab="suivi"><span class="ico">🚚</span>Suivi</button>
-</nav>
-</div>
+<h1>Préremplir Google Maps</h1>
+<p>Entrez latitude et longitude, puis ouvrez ou copiez le lien.</p>
+<label>Latitude</label>
+<input id="lat" type="number" step="0.000001" placeholder="-11.684483">
+<label>Longitude</label>
+<input id="lng" type="number" step="0.000001" placeholder="27.485671">
+<a id="openBtn" class="open" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a>
+<button id="copyBtn" class="copy">📋 Copier le lien</button>
+<div id="linkBox" class="link">—</div>
 <script>
 const $ = id => document.getElementById(id);
-const STORE_KEY = "rapido_points_v4";
-const ACTIVE_KEY = "rapido_active_delivery_v4";
-const ZONE = { minLat:-11.72, maxLat:-11.64, minLng:27.44, maxLng:27.54 };
-const inZone = (lat,lng) => lat>=ZONE.minLat && lat<=ZONE.maxLat && lng>=ZONE.minLng && lng<=ZONE.maxLng;
-let current = { lat:null, lng:null, source:"" };
-let points = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
-let active = JSON.parse(localStorage.getItem(ACTIVE_KEY) || "null");
-let liveMap = null, clientMarker = null;
-function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
-function savePoints(){ localStorage.setItem(STORE_KEY, JSON.stringify(points)); }
-function saveActive(){ active ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(active)) : localStorage.removeItem(ACTIVE_KEY); }
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function setPosition(lat,lng,source){
-current.lat = Number(lat);
-current.lng = Number(lng);
-current.source = source;
-$("pLat").textContent = current.lat.toFixed(6);
-$("pLng").textContent = current.lng.toFixed(6);
-$("pSource").textContent = "Source : " + source;
-const z = $("pZone");
-if(inZone(current.lat, current.lng)){ z.textContent = "Dans la zone"; z.style.color = "#4ade80"; }
-else { z.textContent = "Hors zone (test)"; z.style.color = "#fbbf24"; }
-$("btnSave").disabled = false;
-updateZoneBadge();
+function build(){
+const lat = parseFloat($("lat").value);
+const lng = parseFloat($("lng").value);
+if(isNaN(lat) || isNaN(lng)) return null;
+if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
-function updateZoneBadge(){
-const b = $("zoneBadge");
-if(current.lat == null){ b.textContent = "Mode test"; b.style.background="rgba(245,158,11,.18)"; b.style.borderColor="rgba(245,158,11,.45)"; b.style.color="#fbbf24"; return; }
-if(inZone(current.lat, current.lng)){ b.textContent = "Dans la zone"; b.style.background="rgba(22,163,74,.18)"; b.style.borderColor="rgba(34,197,94,.45)"; b.style.color="#4ade80"; }
-else { b.textContent = "Hors zone"; b.style.background="rgba(239,68,68,.18)"; b.style.borderColor="rgba(239,68,68,.45)"; b.style.color="#f87171"; }
+function update(){
+const url = build();
+$("linkBox").textContent = url || "—";
+if(url){ $("openBtn").href = url; $("openBtn").style.opacity = "1"; $("openBtn").style.pointerEvents = "auto"; }
+else { $("openBtn").removeAttribute("href"); $("openBtn").style.opacity = ".5"; $("openBtn").style.pointerEvents = "none"; }
 }
-$("btnApplyManual").onclick = () => {
-const lat = parseFloat($("mLat").value);
-const lng = parseFloat($("mLng").value);
-if(isNaN(lat) || isNaN(lng)) return toast("Coordonnées invalides");
-if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return toast("Coordonnées hors limites");
-setPosition(lat, lng, "saisie manuelle");
-toast("Coordonnées appliquées");
+$("lat").addEventListener("input", update);
+$("lng").addEventListener("input", update);
+$("copyBtn").onclick = async () => {
+const url = build();
+if(!url) return toast("Coordonnées invalides");
+try{ await navigator.clipboard.writeText(url); toast("Lien copié"); }
+catch{ toast("Copie impossible"); }
 };
-$("btnSave").onclick = () => {
-const name = $("pName").value.trim();
-if(name.length < 2) return toast("Indiquez un nom");
-if(current.lat == null) return toast("Appliquez d'abord les coordonnées");
-const pt = { id:"pt_"+Date.now(), name, note:$("pNote").value.trim(), lat:current.lat, lng:current.lng, source:current.source, zone:inZone(current.lat,current.lng), createdAt:Date.now() };
-points.unshift(pt);
-savePoints();
-renderPoints();
-fillSelect();
-$("pName").value=""; $("pNote").value=""; $("mLat").value=""; $("mLng").value="";
-current = { lat:null, lng:null, source:"" };
-$("pLat").textContent="—"; $("pLng").textContent="—"; $("pSource").textContent="Aucune coordonnée"; $("pZone").textContent="—";
-$("btnSave").disabled = true;
-updateZoneBadge();
-toast("Point enregistré");
-};
-function renderPoints(){
-const list = $("pointsList");
-if(!points.length){ list.innerHTML=""; $("pointsEmpty").classList.remove("hidden"); return; }
-$("pointsEmpty").classList.add("hidden");
-list.innerHTML = points.map(p => `
-<div class="item">
-<div class="ic">${p.zone ? "📍" : "🧪"}</div>
-<div class="info">
-<b>${escapeHtml(p.name)}</b>
-<span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · ${p.source}${p.zone ? "" : " · hors zone"}</span>
-</div>
-<button class="go" data-go="${p.id}">Livrer</button>
-</div>`).join("");
-list.querySelectorAll("[data-go]").forEach(b => {
-b.onclick = () => {
-const p = points.find(x => x.id === b.dataset.go);
-if(!p) return;
-startDelivery(p);
-switchTab("suivi");
-};
-});
+function toast(msg){
+const t = document.createElement("div");
+t.className = "toast"; t.textContent = msg;
+document.body.appendChild(t);
+setTimeout(() => t.remove(), 2000);
 }
-function fillSelect(){
-const sel = $("sPoint");
-const opts = points.map(p => `<option value="${p.id}">${escapeHtml(p.name)} — ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}${p.zone ? "" : " (hors zone)"}</option>`).join("");
-sel.innerHTML = opts || '<option value="">Aucun point</option>';
-$("btnStart").disabled = !points.length;
-if(points.length) sel.value = points[0].id;
-}
-function switchTab(name){
-document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
-document.querySelectorAll(".tab").forEach(t => t.classList.remove("on"));
-$("tab" + name.charAt(0).toUpperCase() + name.slice(1)).classList.add("on");
-}
-function initLiveMap(lat,lng){
-if(!liveMap){
-liveMap = L.map("liveMap").setView([lat,lng], 15);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap" }).addTo(liveMap);
-}
-}
-function setClientMarker(lat,lng){
-if(!clientMarker){
-clientMarker = L.marker([lat,lng], {
-icon: L.divIcon({
-className:"",
-html:'<div style="width:18px;height:18px;border-radius:50%;background:#22c55e;border:3px solid #fff;box-shadow:0 0 10px #22c55e"></div>',
-iconSize:[18,18]
-})
-}).addTo(liveMap);
-} else {
-clientMarker.setLatLng([lat,lng]);
-}
-}
-function renderLive(){
-if(!active){ $("liveCard").style.display="none"; return; }
-$("liveCard").style.display="block";
-const p = active.point;
-initLiveMap(p.lat, p.lng);
-setClientMarker(p.lat, p.lng);
-liveMap.setView([p.lat, p.lng], 16);
-const lat = p.lat, lng = p.lng;
-const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
-const osmUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=%3B${lat}%2C${lng}`;
-const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
-const waUrl = `https://wa.me/?text=${encodeURIComponent("Position client : " + lat.toFixed(6) + ", " + lng.toFixed(6) + "\nhttps://www.google.com/maps?q=" + lat + "," + lng)}`;
-const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(p.name)})`;
-$("liveInfo").innerHTML = `
-<div class="meta" style="border-top:0;padding-top:0;margin-top:0"><span>Client</span><b style="color:var(--ink)">${escapeHtml(p.name)}</b></div>
-<div class="meta"><span>Coordonnées</span><b style="color:var(--ink)">${lat.toFixed(6)}, ${lng.toFixed(6)}</b></div>
-<div class="meta"><span>Statut</span><span class="status wait">En route</span></div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-<a class="btn green" href="${googleUrl}" target="_blank" rel="noopener">🗺️ Google Maps</a>
-<a class="btn ghost" href="${osmUrl}" target="_blank" rel="noopener">🧭 OSM</a>
-<a class="btn ghost" href="${wazeUrl}" target="_blank" rel="noopener">🚗 Waze</a>
-<a class="btn ghost" href="${waUrl}" target="_blank" rel="noopener">📤 WhatsApp</a>
-</div>
-<a class="btn primary" href="${geoUrl}">📍 Ouvrir dans l'app de navigation</a>
-<div style="font-size:10.5px;color:var(--mut);font-weight:700;text-align:center;margin-top:8px">Le guidage vocal et le suivi sont gérés par l'app ouverte.</div>`;
-}
-function startDelivery(point){
-active = { point, startedAt: Date.now(), status: "en_route" };
-saveActive();
-renderLive();
-toast("Livraison déclenchée : " + point.name);
-}
-$("btnStart").onclick = () => {
-const id = $("sPoint").value;
-const p = points.find(x => x.id === id);
-if(!p) return toast("Choisissez un point");
-startDelivery(p);
-};
-$("btnRecalc").onclick = () => { renderLive(); toast("Carte actualisée"); };
-$("btnDone").onclick = () => {
-active = null;
-saveActive();
-renderLive();
-toast("Livraison marquée livrée ✅");
-};
-$("btnCancel").onclick = () => {
-if(!confirm("Annuler la livraison en cours ?")) return;
-active = null;
-saveActive();
-renderLive();
-toast("Livraison annulée");
-};
-document.querySelectorAll("nav button").forEach(b => {
-b.onclick = () => {
-document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
-b.classList.add("on");
-document.querySelectorAll(".tab").forEach(t => t.classList.remove("on"));
-$("tab" + b.dataset.tab.charAt(0).toUpperCase() + b.dataset.tab.slice(1)).classList.add("on");
-if(b.dataset.tab === "suivi"){ fillSelect(); renderLive(); }
-};
-});
-renderPoints();
-fillSelect();
-renderLive();
-updateZoneBadge();
+update();
 </script>
 </body>
 </html>
