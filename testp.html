@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test Photon + Nominatim</title>
+<style>
+:root{--bg:#060b17;--sf:#0e1628;--sf2:#152036;--ln:#1b2538;--ink:#f8fafc;--ink2:#cbd5e1;--mut:#94a3b8;--p:#f59e0b;--g:#22c55e;--r:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:16px;min-height:100vh}
+h1{font-size:20px;font-weight:900;margin-bottom:4px}
+.sub{font-size:12px;color:var(--mut);margin-bottom:16px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:11px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+input{width:100%;padding:13px;border:1.5px solid var(--ln);border-radius:12px;background:var(--sf2);color:var(--ink);font-size:15px}
+input:focus{outline:0;border-color:var(--p)}
+.btn{width:100%;padding:13px;border-radius:12px;font-weight:900;font-size:14px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;border:0;cursor:pointer;margin-top:10px}
+.btn:disabled{background:var(--sf2);color:var(--mut)}
+.btn.ghost{background:var(--sf2);color:var(--ink2)}
+.row{display:flex;gap:8px;margin-top:10px}
+.row .btn{margin-top:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:900;text-transform:uppercase}
+.tag.photon{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid rgba(34,197,94,.45)}
+.tag.nominatim{background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.45)}
+.tag.err{background:rgba(239,68,68,.18);color:#f87171;border:1px solid rgba(239,68,68,.45)}
+.suggest{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;margin-top:8px;overflow:hidden}
+.s-item{padding:11px 12px;font-size:13px;font-weight:700;border-bottom:1px solid var(--ln);cursor:pointer}
+.s-item:last-child{border-bottom:0}
+.s-item:active{background:var(--sf)}
+.s-item small{display:block;font-size:10.5px;color:var(--mut);font-weight:600;margin-top:2px}
+.result{background:var(--sf2);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-top:10px}
+.result .r-line{display:flex;justify-content:space-between;font-size:12px;font-weight:700;padding:4px 0;border-bottom:1px solid var(--ln)}
+.result .r-line:last-child{border-bottom:0}
+.result .r-line b{color:var(--p)}
+.log{font-family:ui-monospace,monospace;font-size:11px;color:var(--mut);background:#04070f;border:1px solid var(--ln);border-radius:12px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;line-height:1.5}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<h1>Test Photon + Nominatim</h1>
+<div class="sub">Autocomplétion d'adresse à Lubumbashi — aucune clé API</div>
+<div class="card">
+  <label>Adresse</label>
+  <input id="addr" type="text" placeholder="Ex: Av. Kasavubu, Lubumbashi" autocomplete="off">
+  <div id="suggest" class="suggest hidden"></div>
+  <div class="row">
+    <button class="btn ghost" id="btnNominatim">Forcer Nominatim</button>
+    <button class="btn ghost" id="btnClear">Effacer</button>
+  </div>
+</div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <label style="margin:0">Sélection</label>
+    <span id="srcTag"></span>
+  </div>
+  <div id="selected" class="result hidden"></div>
+  <div id="empty" style="font-size:12px;color:var(--mut);font-weight:600">Aucune adresse sélectionnée</div>
+</div>
+<div class="card">
+  <label>Journal des requêtes</label>
+  <div class="log" id="log">Prêt.</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const PHOTON = "https://photon.komoot.io/api/";
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+let timer = null, reqCount = 0;
+
+function log(msg){
+  const t = new Date().toLocaleTimeString("fr-FR");
+  $("log").textContent = `[${t}] ${msg}\n` + $("log").textContent;
+}
+
+async function photonSearch(q){
+  const url = `${PHOTON}?q=${encodeURIComponent(q + ", Lubumbashi")}&limit=5&lang=fr`;
+  log("→ Photon : " + url);
+  const t0 = performance.now();
+  const r = await fetch(url);
+  const ms = Math.round(performance.now() - t0);
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  const list = (d.features || []).map(f => {
+    const p = f.properties || {};
+    return {
+      label: [p.name, p.street, p.city, p.country].filter(Boolean).join(", "),
+      lat: f.geometry.coords[1],
+      lng: f.geometry.coords[0],
+      raw: p
+    };
+  });
+  log(`← Photon : ${list.length} résultat(s) en ${ms} ms`);
+  return list;
+}
+
+async function nominatimSearch(q){
+  const url = `${NOMINATIM}?q=${encodeURIComponent(q + ", Lubumbashi")}&format=json&limit=5&addressdetails=1`;
+  log("→ Nominatim : " + url);
+  const t0 = performance.now();
+  const r = await fetch(url, {headers:{"Accept":"application/json"}});
+  const ms = Math.round(performance.now() - t0);
+  if(!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  const list = (d || []).map(x => ({
+    label: x.display_name,
+    lat: Number(x.lat),
+    lng: Number(x.lon),
+    raw: x
+  }));
+  log(`← Nominatim : ${list.length} résultat(s) en ${ms} ms`);
+  return list;
+}
+
+function renderSuggest(list, source){
+  const box = $("suggest");
+  if(!list.length){
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    log("Aucun résultat (" + source + ")");
+    return;
+  }
+  box.innerHTML = list.map((it, i) => `
+    <div class="s-item" data-i="${i}">
+      ${escapeHtml(it.label)}
+      <small>${source === "photon" ? "Photon" : "Nominatim"} · ${it.lat.toFixed(5)}, ${it.lng.toFixed(5)}</small>
+    </div>`).join("");
+  box.classList.remove("hidden");
+  box.querySelectorAll(".s-item").forEach(el => {
+    el.onclick = () => {
+      const it = list[Number(el.dataset.i)];
+      selectAddress(it, source);
+      box.classList.add("hidden");
+    };
+  });
+}
+
+function selectAddress(it, source){
+  $("selected").classList.remove("hidden");
+  $("empty").classList.add("hidden");
+  $("selected").innerHTML = `
+    <div class="r-line"><span>Libellé</span><b style="text-align:right;max-width:70%">${escapeHtml(it.label)}</b></div>
+    <div class="r-line"><span>Latitude</span><b>${it.lat}</b></div>
+    <div class="r-line"><span>Longitude</span><b>${it.lng}</b></div>
+    <div class="r-line"><span>Source</span><b>${source}</b></div>`;
+  $("srcTag").innerHTML = `<span class="tag ${source === "photon" ? "photon" : "nominatim"}">${source}</span>`;
+  log("✔ Sélection : " + it.label);
+}
+
+async function runPhoton(q){
+  $("suggest").innerHTML = '<div class="s-item"><span class="spinner"></span>Recherche Photon…</div>';
+  $("suggest").classList.remove("hidden");
+  try{
+    const list = await photonSearch(q);
+    if(!list.length){
+      log("Photon vide → repli Nominatim");
+      await runNominatim(q);
+      return;
+    }
+    renderSuggest(list, "photon");
+  }catch(e){
+    log("✖ Photon erreur : " + e.message + " → repli Nominatim");
+    await runNominatim(q);
+  }
+}
+
+async function runNominatim(q){
+  $("suggest").innerHTML = '<div class="s-item"><span class="spinner"></span>Recherche Nominatim…</div>';
+  $("suggest").classList.remove("hidden");
+  try{
+    const list = await nominatimSearch(q);
+    renderSuggest(list, "nominatim");
+  }catch(e){
+    log("✖ Nominatim erreur : " + e.message);
+    $("suggest").classList.add("hidden");
+  }
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+$("addr").addEventListener("input", e => {
+  const q = e.target.value.trim();
+  clearTimeout(timer);
+  if(q.length < 3){ $("suggest").classList.add("hidden"); return; }
+  timer = setTimeout(() => runPhoton(q), 350);
+});
+
+$("btnNominatim").onclick = () => {
+  const q = $("addr").value.trim();
+  if(q.length < 3) return log("Saisissez au moins 3 caractères");
+  runNominatim(q);
+};
+
+$("btnClear").onclick = () => {
+  $("addr").value = "";
+  $("suggest").classList.add("hidden");
+  $("selected").classList.add("hidden");
+  $("empty").classList.remove("hidden");
+  $("srcTag").innerHTML = "";
+  log("Champs effacés");
+};
+
+log("App prête. Tapez une adresse (3+ caractères).");
+</script>
+</body>
+</html>
